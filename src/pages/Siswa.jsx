@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { Plus, Search, Upload, Download, FileSpreadsheet, QrCode, CreditCard, Pencil, Trash2, Power, Camera, Radio, Printer } from 'lucide-react'
-import { supabase, errMsg, callFunction } from '../lib/supabase'
+import { supabase, errMsg, callFunction, driveUpload, driveDelete } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useClasses, fetchAll } from '../lib/hooks'
 import { compressImage, normalizeWa, chunk } from '../lib/utils'
@@ -53,15 +53,12 @@ function StudentForm({ student, classes, onClose, onSaved }) {
         if (error) throw error
         id = data.id
       }
-      if (file) {
-        const { blob, ext } = await compressImage(file)
-        const path = `${id}.${ext}`
-        const { error: ue } = await supabase.storage.from('kedip-photos').upload(path, blob, { upsert: true, contentType: blob.type })
-        if (ue) throw ue
-        const { error: pe } = await supabase.from('kedip_students').update({ photo_path: path }).eq('id', id)
-        if (pe) throw pe
-      }
       let note = ''
+      if (file) {
+        // Foto disimpan di Google Drive (privat) lewat Edge Function; data siswa sudah tersimpan lebih dulu
+        try { const { blob } = await compressImage(file); await driveUpload('FOTO_SISWA', id, blob) }
+        catch (e) { note += ` PERINGATAN: data tersimpan, tetapi foto gagal diunggah: ${errMsg(e)}` }
+      }
       if (role === 'ADMIN' && !student && row.nisn) {
         try { const r = await ensureAccounts([id]); note = r.created ? ' Akun login siswa dibuat (username dan password awal = NISN).' : r.skipped.length ? ` Akun belum dibuat: ${r.skipped[0]}` : '' }
         catch (e) { note = ` Akun login belum dibuat: ${errMsg(e)}` }
@@ -222,6 +219,7 @@ export default function Siswa() {
     setBusy(true)
     const { error } = await supabase.from('kedip_students').delete().eq('id', del.id)
     if (!error && del.photo_path) await supabase.storage.from('kedip-photos').remove([del.photo_path])
+    if (!error && del.photo_file_id) await driveDelete(del.photo_file_id).catch(() => {}) // best-effort
     setBusy(false); setDel(null)
     if (error) return toast.error(errMsg(error)); toast.ok('Siswa dihapus'); load()
   }
@@ -253,7 +251,7 @@ export default function Siswa() {
       <div className="card !p-0">
         {loading ? <Loading /> : rows.length === 0 ? <Empty>Tidak ada data siswa.</Empty> : rows.map((s) => (
           <div key={s.id} className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-3 last:border-0">
-            <Avatar path={s.photo_path} name={s.full_name} size={44} />
+            <Avatar path={s.photo_path} fileId={s.photo_file_id} name={s.full_name} size={44} />
             <div className="min-w-0 flex-1 basis-40">
               <div className="truncate font-semibold">{s.full_name}</div>
               <div className="text-xs text-slate-500">NISN {s.nisn || '-'} · {s.gender === 'L' ? 'L' : 'P'} · Kelas {s.kedip_classes?.name || (s.graduated_year ? `Lulus ${s.graduated_year}` : '-')}{s.rfid_uid ? ' · RFID ✓' : ''}</div>

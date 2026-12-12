@@ -51,3 +51,42 @@ export async function photoUrl(path) {
   photoCache.set(path, { url: data.signedUrl, exp: Date.now() + 3000 * 1000 })
   return data.signedUrl
 }
+
+// ---- Foto di Google Drive (lewat Edge Function drive-files; tidak ada tautan publik) ----
+const driveCache = new Map() // fileId -> { url, etag }
+const driveInflight = new Map()
+export async function driveFileUrl(fileId) {
+  if (!fileId) return null
+  if (driveInflight.has(fileId)) return driveInflight.get(fileId)
+  const job = (async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) return null
+      const hit = driveCache.get(fileId)
+      const headers = { Authorization: `Bearer ${session.access_token}`, apikey: key }
+      if (hit) headers['If-None-Match'] = hit.etag
+      const res = await fetch(`${FUNCTIONS_URL}/drive-files?file=${encodeURIComponent(fileId)}`, { headers })
+      if (res.status === 304 && hit) return hit.url
+      if (!res.ok) return null
+      const url = URL.createObjectURL(await res.blob())
+      if (hit) URL.revokeObjectURL(hit.url)
+      driveCache.set(fileId, { url, etag: res.headers.get('ETag') || '' })
+      return url
+    } catch { return null } finally { driveInflight.delete(fileId) }
+  })()
+  driveInflight.set(fileId, job)
+  return job
+}
+// Foto siswa: Drive bila ada photo_file_id; jika tidak, jalur lama (Supabase Storage)
+export async function studentPhotoSrc(s) {
+  if (!s) return null
+  if (s.photo_file_id) return driveFileUrl(s.photo_file_id)
+  return photoUrl(s.photo_path)
+}
+const toB64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob) })
+export async function driveUpload(kind, ownerId, blob) {
+  const out = await callFunction('drive-files', { action: 'upload', kind, owner_id: ownerId, data_b64: await toB64(blob) })
+  driveCache.delete(out.file?.id)
+  return out.file
+}
+export async function driveDelete(fileId) { return callFunction('drive-files', { action: 'delete', file_id: fileId }) }

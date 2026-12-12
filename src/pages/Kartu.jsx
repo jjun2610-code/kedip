@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { Printer } from 'lucide-react'
-import { supabase, publicUrl, photoUrl, errMsg } from '../lib/supabase'
+import { supabase, publicUrl, studentPhotoSrc, errMsg } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useClasses } from '../lib/hooks'
 import { PageTitle, Loading, ErrorBox } from '../components/ui'
@@ -22,11 +22,11 @@ export default function Kartu() {
     let alive = true
     ;(async () => {
       setLoading(true)
-      let q = supabase.from('kedip_students').select('id, full_name, nisn, qr_id, photo_path, kedip_classes(name)').eq('status', 'AKTIF').order('full_name').limit(300)
+      let q = supabase.from('kedip_students').select('id, full_name, nisn, qr_id, photo_path, photo_file_id, kedip_classes(name)').eq('status', 'AKTIF').order('full_name').limit(300)
       if (ids) q = q.in('id', ids.split(',').slice(0, 100)); else q = q.eq('class_id', kelas)
       const { data, error } = await q
       if (error) { setError(errMsg(error)); setLoading(false); return }
-      const out = await Promise.all(data.map(async (s) => ({ ...s, qr: await QRCode.toDataURL('KEDIP:' + s.qr_id, { width: 220, margin: 1 }), photo: await photoUrl(s.photo_path) })))
+      const out = await Promise.all(data.map(async (s) => ({ ...s, qr: await QRCode.toDataURL('KEDIP:' + s.qr_id, { width: 220, margin: 1 }), photo: await studentPhotoSrc(s) })))
       if (alive) { setCards(out); setLoading(false) }
     })()
     return () => { alive = false }

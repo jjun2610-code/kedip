@@ -38,7 +38,7 @@ function Members({ cls, classes, onClose, onChanged }) {
   const [to, setTo] = useState('')
   const [hist, setHist] = useState(null)
   const [busy, setBusy] = useState(false)
-  const load = useCallback(async () => { const { data } = await supabase.from('kedip_students').select('id, full_name, nisn, photo_path').eq('class_id', cls.id).eq('status', 'AKTIF').order('full_name'); setStudents(data || []) }, [cls.id])
+  const load = useCallback(async () => { const { data } = await supabase.from('kedip_students').select('id, full_name, nisn, photo_path, photo_file_id').eq('class_id', cls.id).eq('status', 'AKTIF').order('full_name'); setStudents(data || []) }, [cls.id])
   useEffect(() => { load() }, [load])
   const move = async () => {
     setBusy(true)
@@ -62,7 +62,7 @@ function Members({ cls, classes, onClose, onChanged }) {
       {students.length === 0 ? <Empty>Belum ada siswa.</Empty> : students.map((s) => (
         <div key={s.id} className="flex items-center gap-3 border-b border-slate-100 py-2 last:border-0">
           {can('siswa') && <input type="checkbox" className="h-5 w-5" checked={sel.has(s.id)} onChange={(e) => { const n = new Set(sel); e.target.checked ? n.add(s.id) : n.delete(s.id); setSel(n) }} aria-label={`Pilih ${s.full_name}`} />}
-          <Avatar path={s.photo_path} name={s.full_name} size={32} /><div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{s.full_name}</div><div className="text-xs text-slate-500">{s.nisn || '-'}</div></div>
+          <Avatar path={s.photo_path} fileId={s.photo_file_id} name={s.full_name} size={32} /><div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{s.full_name}</div><div className="text-xs text-slate-500">{s.nisn || '-'}</div></div>
           <button className="btn-ghost !px-2" title="Riwayat kelas" onClick={() => showHist(s)}><History size={18} /></button>
         </div>
       ))}

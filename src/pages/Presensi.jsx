@@ -27,7 +27,7 @@ export default function Presensi() {
     if (!classId) return
     setLoading(true); setDraft({})
     const [s, a] = await Promise.all([
-      supabase.from('kedip_students').select('id, full_name, nisn, photo_path').eq('class_id', classId).eq('status', 'AKTIF').order('full_name'),
+      supabase.from('kedip_students').select('id, full_name, nisn, photo_path, photo_file_id').eq('class_id', classId).eq('status', 'AKTIF').order('full_name'),
       supabase.from('kedip_attendance').select('student_id, status, method, check_in, note, corrected_at').eq('att_date', date).eq('class_id', classId),
     ])
     if (s.error || a.error) setError(errMsg(s.error || a.error)); else {
@@ -91,7 +91,7 @@ export default function Presensi() {
             return (
               <div key={s.id} className="border-b border-slate-100 p-3 last:border-0">
                 <div className="mb-2 flex items-center gap-3">
-                  <Avatar path={s.photo_path} name={s.full_name} size={36} />
+                  <Avatar path={s.photo_path} fileId={s.photo_file_id} name={s.full_name} size={36} />
                   <div className="min-w-0 flex-1"><div className="truncate font-semibold">{s.full_name}</div>
                     <div className="text-xs text-slate-500">{s.nisn || '-'}{rec && ` · ${rec.method}${rec.check_in ? ' ' + fmtTime(rec.check_in, tz) : ''}${rec.corrected_at ? ' · dikoreksi' : ''}`}</div></div>
                 </div>

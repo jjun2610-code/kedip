@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { Printer } from 'lucide-react'
-import { supabase, publicUrl, photoUrl, errMsg } from '../lib/supabase'
+import { supabase, publicUrl, studentPhotoSrc, errMsg } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { PageTitle, Loading, ErrorBox, Empty } from '../components/ui'
 import StudentCard from '../components/StudentCard'
@@ -14,9 +14,9 @@ export default function KartuSaya() {
   useEffect(() => {
     let alive = true
     ;(async () => {
-      const { data, error } = await supabase.from('kedip_students').select('id, full_name, nisn, qr_id, photo_path, kedip_classes(name)').eq('id', profile.student_id).maybeSingle()
+      const { data, error } = await supabase.from('kedip_students').select('id, full_name, nisn, qr_id, photo_path, photo_file_id, kedip_classes(name)').eq('id', profile.student_id).maybeSingle()
       if (error) { setError(errMsg(error)); setLoading(false); return }
-      if (data && alive) setCard({ ...data, qr: await QRCode.toDataURL('KEDIP:' + data.qr_id, { width: 220, margin: 1 }), photo: await photoUrl(data.photo_path) })
+      if (data && alive) setCard({ ...data, qr: await QRCode.toDataURL('KEDIP:' + data.qr_id, { width: 220, margin: 1 }), photo: await studentPhotoSrc(data) })
       if (alive) setLoading(false)
     })()
     return () => { alive = false }

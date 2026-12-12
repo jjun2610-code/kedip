@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react'
 import { X, Loader2, CheckCircle2, AlertTriangle, Info } from 'lucide-react'
 import { cx, STATUS } from '../lib/utils'
-import { photoUrl } from '../lib/supabase'
+import { studentPhotoSrc } from '../lib/supabase'
 
 const ToastCtx = createContext(null)
 export const useToast = () => useContext(ToastCtx)
@@ -111,9 +111,9 @@ export function StatusBadge({ status }) {
   return <span className={cx('inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold', s.cls)}>{s.label}</span>
 }
 
-export function Avatar({ path, name, size = 40 }) {
+export function Avatar({ path, fileId, name, size = 40 }) {
   const [url, setUrl] = useState(null)
-  useEffect(() => { let a = true; photoUrl(path).then((u) => a && setUrl(u)).catch(() => {}); return () => { a = false } }, [path])
+  useEffect(() => { let a = true; setUrl(null); studentPhotoSrc({ photo_path: path, photo_file_id: fileId }).then((u) => a && setUrl(u)).catch(() => {}); return () => { a = false } }, [path, fileId])
   const initials = (name || '?').split(' ').slice(0, 2).map((w) => w[0]).join('').toUpperCase()
   return url
     ? <img src={url} alt={name} width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
