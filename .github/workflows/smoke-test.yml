@@ -1,15 +1,47 @@
 name: Smoke test login siswa (produksi)
-on: workflow_dispatch
+
+# Hanya manual. Berjalan di environment "produksi" (persetujuan manual + hanya cabang main)
+# dan menggunakan KEDIP_ADMIN_PASSWORD sebagai Environment Secret.
+on:
+  workflow_dispatch:
+
 permissions:
   contents: read
+
+# Satu uji produksi pada satu waktu; jangan dibatalkan di tengah jalan oleh run lain.
+concurrency:
+  group: kedip-smoke-produksi
+  cancel-in-progress: false
+
 jobs:
   smoke:
+    # Lapisan 1: job dilewati bila bukan dari cabang main (secret environment tidak diminta).
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: produksi
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - name: Jalankan uji end-to-end
+      # actions/checkout v4.3.1 (commit terverifikasi via git ls-remote + fetch tag)
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      # actions/setup-node v4.4.0 (commit terverifikasi via git ls-remote + fetch tag)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+
+      - name: Pemeriksaan logika skrip (tanpa jaringan, tanpa secret)
+        run: node scripts/smoke-test.mjs --selftest
+
+      - name: Uji end-to-end
         env:
           KEDIP_ADMIN_PASSWORD: ${{ secrets.KEDIP_ADMIN_PASSWORD }}
         run: node scripts/smoke-test.mjs
+
+      # Selalu berjalan (gagal, dibatalkan, atau sukses). Hanya menghapus data yang terbukti milik run ini.
+      - name: Pembersihan data uji
+        if: always()
+        env:
+          KEDIP_ADMIN_PASSWORD: ${{ secrets.KEDIP_ADMIN_PASSWORD }}
+        run: node scripts/smoke-test.mjs --cleanup
