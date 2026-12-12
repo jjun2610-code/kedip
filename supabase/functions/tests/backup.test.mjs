@@ -109,3 +109,9 @@ test('rotasi dalam runBackup: backup lama lewat batas dibuang dari Drive SETELAH
   assert.ok(order.indexOf('verify') < order.indexOf('trash'), 'verifikasi harus lebih dulu dari penghapusan')
   assert.equal(w.backups.get('old1').rotated_at, null, 'hari-hari terbaru dipertahankan')
 })
+
+test('kegagalan pencatatan log TIDAK membatalkan backup yang sudah valid', async () => {
+  const w = world(); w.p.log = async () => { throw new Error('log down') }
+  const r = await runBackup(w.p, 'MANUAL', null)
+  assert.equal(r.ok, true); assert.equal(w.backups.get(r.backup_id).status, 'BERHASIL'); assert.equal(w.fd.calls.trash.length, 0, 'berkas valid tidak boleh dibuang')
+})

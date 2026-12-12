@@ -117,7 +117,7 @@ export async function runBackup(p: BPorts, kind: Kind, userId: string | null): P
     await verify(await p.drive.download(up.id), { size: bytes.length, sha256: hash, counts: snap.counts });
     const fr = await p.insertFile({ drive_file_id: up.id, kind: "BACKUP", owner_type: "SCHOOL", owner_id: null, name, mime: "application/gzip", size_bytes: bytes.length, sha256: hash, created_by: userId });
     await p.finishOk(id, { file_id: fr.id, size_bytes: bytes.length, sha256: hash, row_counts: snap.counts });
-    await p.log("BACKUP_OK", { backup_id: id, kind, size: bytes.length });
+    await p.log("BACKUP_OK", { backup_id: id, kind, size: bytes.length }).catch(() => {}); // log tidak boleh membatalkan backup yang sudah valid
     // Rotasi HANYA setelah backup baru terbukti valid; kegagalan rotasi tidak membatalkan backup
     let rotated = 0;
     if (kind === "OTOMATIS") {
