@@ -17,11 +17,15 @@ import Akun from './pages/Akun'
 import Portal from './pages/Portal'
 import Kartu from './pages/Kartu'
 import Lainnya from './pages/Lainnya'
+import GantiPassword from './pages/GantiPassword'
+import KartuSaya from './pages/KartuSaya'
+import Kalender from './pages/Kalender'
 
 function Guard({ roles, perm, children }) {
   const { profile, role, can, loading } = useAuth()
   if (loading) return <div className="p-10"><Loading /></div>
   if (!profile) return <Navigate to="/login" replace />
+  if (profile.must_change_password) return <Navigate to="/ganti-password" replace />
   if (roles && !roles.includes(role)) return <Navigate to={role === 'SISWA' ? '/portal' : '/dashboard'} replace />
   if (perm && role !== 'ADMIN' && !can(perm)) return <Navigate to="/dashboard" replace />
   return children
@@ -31,6 +35,7 @@ function Home() {
   const { profile, loading } = useAuth()
   if (loading) return <div className="p-10"><Loading /></div>
   if (!profile) return <Navigate to="/login" replace />
+  if (profile.must_change_password) return <Navigate to="/ganti-password" replace />
   return <Navigate to={profile.role === 'SISWA' ? '/portal' : '/dashboard'} replace />
 }
 
@@ -44,6 +49,7 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/" element={<Home />} />
+            <Route path="/ganti-password" element={<GantiPassword />} />
             <Route element={<Guard><Layout /></Guard>}>
               <Route path="/dashboard" element={<Guard roles={STAFF}><Dashboard /></Guard>} />
               <Route path="/scan" element={<Guard roles={STAFF}><Scan /></Guard>} />
@@ -56,6 +62,8 @@ export default function App() {
               <Route path="/whatsapp" element={<Guard roles={STAFF}><WhatsApp /></Guard>} />
               <Route path="/pengaturan" element={<Guard roles={['ADMIN']}><Pengaturan /></Guard>} />
               <Route path="/portal" element={<Guard roles={['SISWA']}><Portal /></Guard>} />
+              <Route path="/kartu-saya" element={<Guard roles={['SISWA']}><KartuSaya /></Guard>} />
+              <Route path="/kalender" element={<Kalender />} />
               <Route path="/aplikasi" element={<AplikasiHP />} />
               <Route path="/akun" element={<Akun />} />
               <Route path="/lainnya" element={<Lainnya />} />

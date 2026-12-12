@@ -24,7 +24,7 @@ export function ToastProvider({ children }) {
       <div className="no-print pointer-events-none fixed inset-x-0 top-3 z-[100] flex flex-col items-center gap-2 px-3">
         {items.map((t) => (
           <div key={t.id} role="status" className={cx('pointer-events-auto flex max-w-md items-start gap-2 rounded-xl px-4 py-3 text-sm font-medium shadow-lg',
-            t.type === 'ok' && 'bg-emerald-700 text-white', t.type === 'error' && 'bg-red-600 text-white', t.type === 'info' && 'bg-slate-800 text-white')}>
+            t.type === 'ok' && 'bg-emerald-700 text-white', t.type === 'error' && 'bg-red-600 text-white', t.type === 'info' && 'bg-brand-800 text-white')}>
             {t.type === 'ok' ? <CheckCircle2 size={18} className="mt-0.5 shrink-0" /> : t.type === 'error' ? <AlertTriangle size={18} className="mt-0.5 shrink-0" /> : <Info size={18} className="mt-0.5 shrink-0" />}
             <span>{t.text}</span>
           </div>
@@ -56,7 +56,7 @@ export function PageTitle({ title, subtitle, actions }) {
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
       <div>
-        <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">{title}</h1>
+        <h1 className="text-xl font-extrabold text-brand-900 sm:text-2xl">{title}</h1>
         {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -71,10 +71,10 @@ export function Modal({ title, onClose, children, wide, footer }) {
     return () => window.removeEventListener('keydown', h)
   }, [onClose])
   return (
-    <div className="no-print fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
+    <div className="no-print fixed inset-0 z-50 flex items-end justify-center bg-brand-900/50 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div role="dialog" aria-modal="true" className={cx('flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-          <h2 className="text-lg font-bold">{title}</h2>
+        <div className="flex items-center justify-between border-b border-brand-100 px-4 py-3">
+          <h2 className="text-lg font-bold text-brand-900">{title}</h2>
           <button className="btn-ghost !min-h-[36px] !px-2" onClick={onClose} aria-label="Tutup"><X size={20} /></button>
         </div>
         <div className="overflow-y-auto p-4">{children}</div>
@@ -133,12 +133,18 @@ export function Pager({ page, pageSize, total, onPage }) {
   )
 }
 
-export function Stat({ label, value, tone = 'slate', icon: Icon }) {
-  const tones = { slate: 'text-slate-900', green: 'text-emerald-700', amber: 'text-amber-600', sky: 'text-sky-600', violet: 'text-violet-600', red: 'text-red-600' }
+export function Stat({ label, value, tone = 'blue', icon: Icon }) {
+  const tones = {
+    blue: ['bg-brand-100 text-brand-700', 'text-brand-900'], green: ['bg-emerald-100 text-emerald-700', 'text-emerald-700'],
+    amber: ['bg-amber-100 text-amber-700', 'text-amber-600'], teal: ['bg-teal-100 text-teal-700', 'text-teal-700'],
+    violet: ['bg-violet-100 text-violet-700', 'text-violet-700'], red: ['bg-red-100 text-red-700', 'text-red-600'],
+    slate: ['bg-slate-100 text-slate-600', 'text-slate-900'],
+  }
+  const [chip, txt] = tones[tone] || tones.blue
   return (
-    <div className="card !p-3">
-      <div className="flex items-center justify-between text-xs font-medium text-slate-500"><span>{label}</span>{Icon && <Icon size={16} />}</div>
-      <div className={cx('mt-1 text-2xl font-bold', tones[tone])}>{value ?? '-'}</div>
+    <div className="card flex items-center gap-3 !p-3">
+      {Icon && <div className={cx('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', chip)}><Icon size={22} /></div>}
+      <div className="min-w-0"><div className="text-xs font-medium leading-tight text-slate-500">{label}</div><div className={cx('text-2xl font-extrabold leading-tight', txt)}>{value ?? '-'}</div></div>
     </div>
   )
 }

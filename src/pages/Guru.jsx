@@ -70,10 +70,16 @@ export default function Guru() {
   const bulk = async () => {
     setBusy(true)
     try {
-      const { data: studs, error } = await supabase.from('kedip_students').select('id').eq('class_id', bulkClass).eq('status', 'AKTIF')
+      let q = supabase.from('kedip_students').select('id').eq('status', 'AKTIF').limit(1000)
+      if (bulkClass !== 'ALL') q = q.eq('class_id', bulkClass)
+      const { data: studs, error } = await q
       if (error) throw error
-      const r = await callFunction('admin-users', { action: 'bulk_student_accounts', student_ids: studs.map((s) => s.id) })
-      setCreds(r); load()
+      const res = { created: 0, skipped: [] }
+      for (let i = 0; i < studs.length; i += 100) {
+        const r = await callFunction('admin-users', { action: 'bulk_student_accounts', student_ids: studs.slice(i, i + 100).map((s) => s.id) })
+        res.created += r.created; res.skipped.push(...r.skipped)
+      }
+      setCreds(res); load()
     } catch (e) { toast.error(errMsg(e)) } finally { setBusy(false) }
   }
 
@@ -83,8 +89,8 @@ export default function Guru() {
       <div className="mb-3 flex gap-1 overflow-x-auto">{ROLES.map(([k, v]) => <button key={k} onClick={() => setTab(k)} className={cx('btn !min-h-[40px]', tab === k ? 'bg-brand-700 text-white' : 'bg-white text-slate-600 border border-slate-300')}>{v}</button>)}</div>
       {tab === 'SISWA' && (
         <div className="card mb-3">
-          <p className="mb-2 text-sm text-slate-600">Buat akun siswa massal untuk satu kelas. Username = NISN, password acak dibuat otomatis dan hanya ditampilkan sekali (dapat dicetak).</p>
-          <div className="flex gap-2"><select className="input" value={bulkClass} onChange={(e) => setBulkClass(e.target.value)}><option value="">- pilih kelas -</option>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+          <p className="mb-2 text-sm text-slate-600">Buat akun siswa yang belum punya akun. Username dan password awal = NISN (10 digit). Siswa wajib mengganti password saat login pertama. Password tidak pernah ditampilkan.</p>
+          <div className="flex gap-2"><select className="input" value={bulkClass} onChange={(e) => setBulkClass(e.target.value)}><option value="">- pilih kelas -</option><option value="ALL">Semua siswa aktif</option>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
             <button className="btn-primary" disabled={!bulkClass || busy} onClick={bulk}>{busy ? <Spinner /> : <UsersRound size={18} />} Buat akun</button></div>
         </div>
       )}
@@ -92,7 +98,7 @@ export default function Guru() {
       <div className="card !p-0">
         {loading ? <Loading /> : rows.length === 0 ? <Empty>Belum ada akun.</Empty> : rows.map((u) => (
           <div key={u.id} className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3 last:border-0">
-            <div className="min-w-0 flex-1 basis-48"><div className="truncate font-semibold">{u.full_name} {!u.active && <span className="ml-1 rounded bg-slate-200 px-1.5 text-xs">nonaktif</span>}</div>
+            <div className="min-w-0 flex-1 basis-48"><div className="truncate font-semibold">{u.full_name} {!u.active && <span className="ml-1 rounded bg-slate-200 px-1.5 text-xs">nonaktif</span>}{u.must_change_password && <span className="ml-1 rounded bg-amber-100 px-1.5 text-xs text-amber-800">belum ganti password</span>}</div>
               <div className="text-xs text-slate-500">@{u.username}{u.nip ? ` · NIP ${u.nip}` : ''}{u.role === 'TU' ? ` · izin: ${(u.permissions || []).join(', ') || 'tidak ada'}` : ''}</div></div>
             <div className="flex gap-1">
               {tab !== 'SISWA' && <button className="btn-ghost !px-2" title="Edit" onClick={() => setForm(u)}><Pencil size={18} /></button>}
@@ -104,14 +110,14 @@ export default function Guru() {
         ))}
       </div>
       {form && <UserForm user={form.id ? form : null} onClose={() => setForm(null)} onSaved={() => { setForm(null); load() }} />}
-      {pw && <Modal title={`Reset password: ${pw.full_name}`} onClose={() => setPw(null)} footer={<><button className="btn-secondary" onClick={() => setPw(null)}>Batal</button><button className="btn-primary" disabled={newPw.length < 8 || busy} onClick={() => act(() => callFunction('admin-users', { action: 'reset_password', id: pw.id, password: newPw }), 'Password diubah; pengguna keluar dari semua perangkat')}>Simpan</button></>}>
+      {pw && pw.role === 'SISWA' && <Confirm title={`Reset password: ${pw.full_name}`} confirmText="Reset ke NISN" busy={busy} onCancel={() => setPw(null)} onConfirm={() => act(() => callFunction('admin-users', { action: 'reset_student_password', id: pw.id }), 'Password dikembalikan ke NISN; siswa wajib menggantinya saat login')} message="Password siswa akan dikembalikan ke NISN, siswa keluar dari semua perangkat, dan wajib membuat password baru saat login berikutnya. Kunci login akibat percobaan gagal juga dibuka." />}
+      {pw && pw.role !== 'SISWA' && <Modal title={`Reset password: ${pw.full_name}`} onClose={() => setPw(null)} footer={<><button className="btn-secondary" onClick={() => setPw(null)}>Batal</button><button className="btn-primary" disabled={newPw.length < 8 || busy} onClick={() => act(() => callFunction('admin-users', { action: 'reset_password', id: pw.id, password: newPw }), 'Password diubah; pengguna keluar dari semua perangkat')}>Simpan</button></>}>
         <Field label="Password baru" hint="Minimal 8 karakter"><input className="input" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="off" /></Field></Modal>}
       {del && <Confirm danger confirmText="Hapus akun" busy={busy} onCancel={() => setDel(null)} onConfirm={() => act(() => callFunction('admin-users', { action: 'delete', id: del.id }), 'Akun dihapus')} message={<>Hapus akun <b>{del.full_name}</b>? Pengguna tidak dapat masuk lagi. Data siswa/presensi tidak ikut terhapus.</>} />}
       {creds && (
-        <Modal wide title="Akun siswa dibuat" onClose={() => setCreds(null)} footer={<><button className="btn-secondary" onClick={() => window.print()}><Printer size={16} /> Cetak</button><button className="btn-primary" onClick={() => setCreds(null)}>Tutup</button></>}>
-          <p className="mb-2 rounded-xl bg-amber-50 p-2 text-sm text-amber-800">Simpan/cetak sekarang. Password tidak dapat dilihat lagi.</p>
-          <table className="w-full text-sm"><thead><tr><th className="th">Nama</th><th className="th">Username</th><th className="th">Password</th></tr></thead><tbody>{creds.created.map((c) => <tr key={c.username} className="border-t"><td className="td">{c.nama}</td><td className="td font-mono">{c.username}</td><td className="td font-mono">{c.password}</td></tr>)}</tbody></table>
-          {creds.skipped.length > 0 && <p className="mt-2 text-xs text-slate-500">Dilewati: {creds.skipped.join('; ')}</p>}
+        <Modal title="Hasil pembuatan akun siswa" onClose={() => setCreds(null)} footer={<button className="btn-primary" onClick={() => setCreds(null)}>Tutup</button>}>
+          <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Akun baru dibuat: <b>{creds.created}</b>. Username dan password awal siswa adalah NISN; sistem akan memaksa penggantian password saat login pertama.</p>
+          {creds.skipped.length > 0 && <p className="mt-2 text-xs text-slate-600">Dilewati: {creds.skipped.join('; ')}</p>}
         </Modal>
       )}
     </div>

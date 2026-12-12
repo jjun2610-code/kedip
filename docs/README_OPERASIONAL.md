@@ -27,3 +27,12 @@ POST `https://hpdbzayvfccuqmolpwxu.supabase.co/functions/v1/rfid-scan`, header `
 
 ## WhatsApp
 Mode LINK aktif secara bawaan. Mode GATEWAY hanya jalan bila Admin mengaktifkannya dan secret `WA_GATEWAY_URL`/`WA_GATEWAY_TOKEN` diisi.
+
+
+## Login siswa (NISN)
+- Username dan password awal = NISN (harus 10 digit). Akun dibuat otomatis ketika Admin menambah atau mengimpor siswa, atau lewat Data Guru & Akun > tab Siswa > "Buat akun".
+- Saat login pertama (dan setelah reset Admin) siswa dipaksa mengganti password di halaman khusus. Selama belum diganti, database menolak semua akses data (peran efektif kosong), bukan sekadar menyembunyikan menu.
+- Ketentuan password baru: minimal 8 karakter, huruf dan angka, tidak boleh sama/mengandung NISN. Penggantian lewat Edge Function `change-password` (Supabase Auth); tabel siswa tidak menyimpan password.
+- Pembatasan login: 5 kali gagal berturut-turut mengunci username 15 menit (`kedip_login_attempts`, hanya dapat diakses service role). Reset Admin membuka kunci.
+- Admin dapat nonaktifkan/aktifkan, reset (kembali ke NISN + wajib ganti), dan hapus akun di Data Guru & Akun.
+- Hak akses siswa: profil, presensi dan rekap sendiri, kalender akademik, kartu sendiri, ganti password.

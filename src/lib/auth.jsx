@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react'
-import { supabase, errMsg } from './supabase'
+import { supabase, errMsg, FUNCTIONS_URL } from './supabase'
+const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY
 
 const Ctx = createContext(null)
 export const useAuth = () => useContext(Ctx)
@@ -37,20 +38,28 @@ export function AuthProvider({ children }) {
       await loadProfile(data.session?.user?.id).catch(() => {})
       if (alive) setLoading(false)
     })
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((ev, s) => {
       setSession(s)
       if (!s) { setProfile(null); setSettings(null) }
+      else if (ev === 'SIGNED_IN') setTimeout(() => loadProfile(s.user.id).catch(() => {}), 0)
     })
     return () => { alive = false; sub.subscription.unsubscribe() }
   }, [loadProfile])
 
   const signIn = async (identifier, password) => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email: usernameToEmail(identifier), password })
+    let res, j
+    try {
+      res = await fetch(`${FUNCTIONS_URL}/auth-login`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ANON }, body: JSON.stringify({ username: identifier, password }) })
+      j = await res.json().catch(() => ({}))
+    } catch (e) { throw new Error(errMsg(e)) }
+    if (!res.ok || !j.session) {
+      const extra = typeof j.remaining === 'number' && j.remaining <= 2 ? ` Sisa percobaan: ${j.remaining}.` : ''
+      throw new Error((j.error || `Login gagal (${res.status})`) + extra)
+    }
+    const { error } = await supabase.auth.setSession(j.session)
     if (error) throw new Error(errMsg(error))
-    await loadProfile(data.user.id)
-    const { data: p } = await supabase.from('kedip_profiles').select('active').eq('id', data.user.id).maybeSingle()
-    if (!p || !p.active) throw new Error('Akun tidak aktif atau belum terdaftar di KEDIP. Hubungi Admin.')
   }
+  const refreshProfile = async () => { const { data } = await supabase.auth.getUser(); await loadProfile(data?.user?.id) }
   const signOut = async (everywhere = false) => { await supabase.auth.signOut({ scope: everywhere ? 'global' : 'local' }) }
   const refreshSettings = async () => {
     const { data } = await supabase.from('kedip_settings').select('*').eq('id', 1).maybeSingle()
@@ -62,7 +71,7 @@ export function AuthProvider({ children }) {
   const tz = settings?.timezone || 'Asia/Jakarta'
 
   return (
-    <Ctx.Provider value={{ session, profile, settings, role, can, tz, loading, signIn, signOut, refreshSettings }}>
+    <Ctx.Provider value={{ session, profile, settings, role, can, tz, loading, signIn, signOut, refreshSettings, refreshProfile }}>
       {children}
     </Ctx.Provider>
   )

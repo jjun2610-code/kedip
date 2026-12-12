@@ -10,12 +10,6 @@ const ROLES = ["ADMIN", "GURU", "TU", "SISWA"];
 const PERMS = ["siswa", "kelas", "presensi"];
 const USERNAME = /^[a-z0-9._-]{3,40}$/;
 
-function randomPassword(len = 10) {
-  const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const buf = crypto.getRandomValues(new Uint8Array(len));
-  return Array.from(buf, (b) => chars[b % chars.length]).join("");
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Metode tidak diizinkan" }, 405);
@@ -45,7 +39,7 @@ Deno.serve(async (req) => {
       if (ce || !cu.user) return json({ error: ce?.message ?? "Gagal membuat akun" }, 400);
       const { error: pe } = await admin.from("kedip_profiles").insert({
         id: cu.user.id, username, full_name, role, nip: body.nip || null, phone: body.phone || null,
-        permissions: role === "TU" ? permissions : [], student_id: role === "SISWA" ? body.student_id || null : null,
+        permissions: role === "TU" ? permissions : [], student_id: role === "SISWA" ? body.student_id || null : null, must_change_password: role === "SISWA",
       });
       if (pe) { await admin.auth.admin.deleteUser(cu.user.id); return json({ error: pe.message }, 400); }
       return json({ ok: true, id: cu.user.id });
@@ -57,6 +51,11 @@ Deno.serve(async (req) => {
       const { error } = await admin.auth.admin.updateUserById(body.id, { password });
       if (error) return json({ error: error.message }, 400);
       await admin.auth.admin.signOut(body.id, "global").catch(() => {});
+      const { data: tp } = await admin.from("kedip_profiles").select("username, role").eq("id", body.id).maybeSingle();
+      if (tp) {
+        await admin.from("kedip_login_attempts").delete().eq("username", tp.username);
+        if (tp.role === "SISWA") await admin.from("kedip_profiles").update({ must_change_password: true }).eq("id", body.id);
+      }
       return json({ ok: true });
     }
 
@@ -76,24 +75,36 @@ Deno.serve(async (req) => {
     }
 
     if (body.action === "bulk_student_accounts") {
-      const ids: string[] = (Array.isArray(body.student_ids) ? body.student_ids : []).slice(0, 200);
+      const ids: string[] = (Array.isArray(body.student_ids) ? body.student_ids : []).slice(0, 300);
       const { data: studs } = await admin.from("kedip_students").select("id, nisn, full_name").in("id", ids).eq("status", "AKTIF");
       const { data: existing } = await admin.from("kedip_profiles").select("student_id").in("student_id", ids);
       const have = new Set((existing ?? []).map((e) => e.student_id));
-      const out: { nama: string; username: string; password: string }[] = [];
+      let created = 0;
       const skipped: string[] = [];
       for (const s of studs ?? []) {
-        if (have.has(s.id)) { skipped.push(s.full_name); continue; }
-        if (!s.nisn) { skipped.push(`${s.full_name} (tanpa NISN)`); continue; }
-        const username = s.nisn.toLowerCase();
-        const password = randomPassword();
-        const { data: cu, error: ce } = await admin.auth.admin.createUser({ email: email(username), password, email_confirm: true });
+        if (have.has(s.id)) continue;
+        if (!s.nisn || !/^[0-9]{10}$/.test(s.nisn)) { skipped.push(`${s.full_name} (NISN harus 10 digit)`); continue; }
+        const username = s.nisn;
+        const { data: cu, error: ce } = await admin.auth.admin.createUser({ email: email(username), password: s.nisn, email_confirm: true });
         if (ce || !cu.user) { skipped.push(`${s.full_name} (${ce?.message})`); continue; }
-        const { error: pe } = await admin.from("kedip_profiles").insert({ id: cu.user.id, username, full_name: s.full_name, role: "SISWA", student_id: s.id });
+        const { error: pe } = await admin.from("kedip_profiles").insert({ id: cu.user.id, username, full_name: s.full_name, role: "SISWA", student_id: s.id, must_change_password: true });
         if (pe) { await admin.auth.admin.deleteUser(cu.user.id); skipped.push(`${s.full_name} (${pe.message})`); continue; }
-        out.push({ nama: s.full_name, username, password });
+        created++;
       }
-      return json({ ok: true, created: out, skipped });
+      return json({ ok: true, created, skipped });
+    }
+
+    if (body.action === "reset_student_password") {
+      const { data: p } = await admin.from("kedip_profiles").select("id, role, student_id").eq("id", body.id).maybeSingle();
+      if (!p || p.role !== "SISWA" || !p.student_id) return json({ error: "Bukan akun siswa" }, 400);
+      const { data: s } = await admin.from("kedip_students").select("nisn").eq("id", p.student_id).maybeSingle();
+      if (!s?.nisn || !/^[0-9]{10}$/.test(s.nisn)) return json({ error: "NISN siswa tidak valid" }, 400);
+      const { error } = await admin.auth.admin.updateUserById(p.id, { password: s.nisn });
+      if (error) return json({ error: error.message }, 400);
+      await admin.from("kedip_profiles").update({ must_change_password: true }).eq("id", p.id);
+      await admin.from("kedip_login_attempts").delete().eq("username", s.nisn);
+      await admin.auth.admin.signOut(p.id, "global").catch(() => {});
+      return json({ ok: true });
     }
 
     return json({ error: "Aksi tidak dikenal" }, 400);

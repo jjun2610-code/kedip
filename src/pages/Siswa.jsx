@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { Plus, Search, Upload, Download, FileSpreadsheet, QrCode, CreditCard, Pencil, Trash2, Power, Camera, Radio, Printer } from 'lucide-react'
-import { supabase, errMsg } from '../lib/supabase'
+import { supabase, errMsg, callFunction } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useClasses, fetchAll } from '../lib/hooks'
 import { compressImage, normalizeWa, chunk } from '../lib/utils'
@@ -11,8 +11,15 @@ import { PageTitle, Loading, ErrorBox, Empty, Avatar, Modal, Field, Pager, Confi
 
 const PAGE = 25
 
+// Akun siswa otomatis (Admin): username & password awal = NISN, wajib diganti saat login pertama.
+async function ensureAccounts(ids) {
+  const r = await callFunction('admin-users', { action: 'bulk_student_accounts', student_ids: ids })
+  return r
+}
+
 function StudentForm({ student, classes, onClose, onSaved }) {
   const toast = useToast()
+  const { role } = useAuth()
   const [f, setF] = useState(() => ({
     nisn: student?.nisn || '', full_name: student?.full_name || '', gender: student?.gender || 'L', class_id: student?.class_id || '',
     address: student?.address || '', parent_wa: student?.parent_wa || '', rfid_uid: student?.rfid_uid || '',
@@ -53,7 +60,12 @@ function StudentForm({ student, classes, onClose, onSaved }) {
         const { error: pe } = await supabase.from('kedip_students').update({ photo_path: path }).eq('id', id)
         if (pe) throw pe
       }
-      toast.ok('Data siswa disimpan'); onSaved()
+      let note = ''
+      if (role === 'ADMIN' && !student && row.nisn) {
+        try { const r = await ensureAccounts([id]); note = r.created ? ' Akun login siswa dibuat (username dan password awal = NISN).' : r.skipped.length ? ` Akun belum dibuat: ${r.skipped[0]}` : '' }
+        catch (e) { note = ` Akun login belum dibuat: ${errMsg(e)}` }
+      }
+      toast.ok('Data siswa disimpan.' + note); onSaved()
     } catch (e) { toast.error(errMsg(e)) } finally { setBusy(false) }
   }
   return (
@@ -84,6 +96,7 @@ function QrModal({ s, onClose }) {
 
 function ImportModal({ onClose, onDone }) {
   const toast = useToast()
+  const { role } = useAuth()
   const [rows, setRows] = useState(null)
   const [fileErr, setFileErr] = useState('')
   const [update, setUpdate] = useState(false)
@@ -125,7 +138,17 @@ function ImportModal({ onClose, onDone }) {
     const { data, error } = await supabase.rpc('kedip_import_students', { p_rows: payload, p_update: update })
     setBusy(false)
     if (error) return toast.error(errMsg(error))
-    setResult(data); onDone()
+    let acct = null
+    if (role === 'ADMIN') {
+      try {
+        const nisns = payload.map((r) => r.nisn).filter(Boolean); const ids = []
+        for (const c of chunk(nisns, 200)) { const { data: ss } = await supabase.from('kedip_students').select('id').in('nisn', c); ss?.forEach((x) => ids.push(x.id)) }
+        let made = 0; const skipped = []
+        for (const c of chunk(ids, 100)) { const r = await ensureAccounts(c); made += r.created; skipped.push(...r.skipped) }
+        acct = { made, skipped }
+      } catch (e) { acct = { made: 0, skipped: [errMsg(e)] } }
+    }
+    setResult({ ...data, acct }); onDone()
   }
   return (
     <Modal wide title="Impor Data Siswa" onClose={onClose} footer={result ? <button className="btn-primary" onClick={onClose}>Selesai</button> : <>
@@ -151,7 +174,7 @@ function ImportModal({ onClose, onDone }) {
         </>
       )}
       {result && (
-        <div className="space-y-2 text-sm"><div className="rounded-xl bg-emerald-50 p-3 text-emerald-800">Ditambahkan: <b>{result.inserted}</b> · Diperbarui: <b>{result.updated}</b> · Dilewati: <b>{result.skipped}</b></div>
+        <div className="space-y-2 text-sm"><div className="rounded-xl bg-emerald-50 p-3 text-emerald-800">Ditambahkan: <b>{result.inserted}</b> · Diperbarui: <b>{result.updated}</b> · Dilewati: <b>{result.skipped}</b></div>{result.acct && <div className="mt-2 rounded-xl bg-sky-50 p-3 text-sky-800">Akun login siswa dibuat: <b>{result.acct.made}</b>{result.acct.skipped.length > 0 && <span className="block text-xs">Tidak dibuat: {result.acct.skipped.slice(0, 5).join('; ')}{result.acct.skipped.length > 5 ? ' ...' : ''}</span>}</div>}
           {result.errors?.length > 0 && <div className="rounded-xl bg-red-50 p-3 text-red-700"><b>Kesalahan pada server:</b><ul className="list-disc pl-5">{result.errors.map((e, i) => <li key={i}>Baris valid ke-{e.row}: {e.error}</li>)}</ul></div>}</div>
       )}
     </Modal>

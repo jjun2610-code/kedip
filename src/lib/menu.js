@@ -1,4 +1,4 @@
-import { LayoutDashboard, ScanLine, ClipboardCheck, Users, UserCog, School, BarChart3, MessageCircle, Settings, Smartphone, UserCircle, Home } from 'lucide-react'
+import { LayoutDashboard, ScanLine, ClipboardCheck, Users, UserCog, School, BarChart3, MessageCircle, Settings, Smartphone, UserCircle, Home, CreditCard, CalendarDays } from 'lucide-react'
 
 // roles: peran yang boleh; perm: untuk TU butuh izin tertentu
 export const MENU = [
@@ -12,6 +12,8 @@ export const MENU = [
   { to: '/whatsapp', label: 'WhatsApp', icon: MessageCircle, roles: ['ADMIN', 'TU', 'GURU'] },
   { to: '/pengaturan', label: 'Pengaturan', icon: Settings, roles: ['ADMIN'] },
   { to: '/portal', label: 'Presensi Saya', icon: Home, roles: ['SISWA'] },
+  { to: '/kartu-saya', label: 'Kartu Saya', icon: CreditCard, roles: ['SISWA'] },
+  { to: '/kalender', label: 'Kalender', icon: CalendarDays, roles: ['ADMIN', 'TU', 'GURU', 'SISWA'] },
   { to: '/aplikasi', label: 'Aplikasi HP', icon: Smartphone, roles: ['ADMIN', 'TU', 'GURU', 'SISWA'] },
   { to: '/akun', label: 'Akun Saya', icon: UserCircle, roles: ['ADMIN', 'TU', 'GURU', 'SISWA'] },
 ]

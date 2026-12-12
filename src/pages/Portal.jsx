@@ -25,9 +25,9 @@ export default function Portal() {
   const cnt = {}; rows.forEach((r) => { cnt[r.status] = (cnt[r.status] || 0) + 1 })
   return (
     <div>
-      <PageTitle title="Presensi Saya" />
-      <div className="card mb-3 flex items-center gap-3"><Avatar path={stu?.photo_path} name={stu?.full_name || profile.full_name} size={56} />
-        <div><div className="text-lg font-bold">{stu?.full_name || profile.full_name}</div><div className="text-sm text-slate-500">NISN {stu?.nisn || '-'} · Kelas {stu?.kedip_classes?.name || '-'}</div></div></div>
+      <PageTitle title="Presensi Saya" subtitle="Profil dan riwayat kehadiran Anda" />
+      <div className="mb-3 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-brand-700 to-brand-400 p-4 text-white shadow-soft"><div className="rounded-full bg-white p-1"><Avatar path={stu?.photo_path} name={stu?.full_name || profile.full_name} size={56} /></div>
+        <div className="min-w-0"><div className="truncate text-lg font-extrabold">{stu?.full_name || profile.full_name}</div><div className="text-sm text-brand-50">NISN {stu?.nisn || '-'} · Kelas {stu?.kedip_classes?.name || '-'}</div></div></div>
       <input type="month" className="input mb-3" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="Bulan" />
       <div className="mb-3 flex flex-wrap gap-2 text-xs">{STATUS_KEYS.map((k) => <span key={k} className={cx('rounded-full border px-2.5 py-1 font-semibold', STATUS[k].cls)}>{STATUS[k].label}: {cnt[k] || 0}</span>)}</div>
       <ErrorBox error={error} />

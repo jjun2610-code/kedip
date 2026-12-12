@@ -63,7 +63,7 @@ if (!mf.includes('android.permission.CAMERA')) {
 writeFileSync(mfPath, mf)
 
 // 4. Warna latar ikon adaptif
-writeFileSync(join(main, 'res/values/ic_launcher_background.xml'), '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#047857</color>\n</resources>\n')
+writeFileSync(join(main, 'res/values/ic_launcher_background.xml'), '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#1565b8</color>\n</resources>\n')
 
 // 5. Ikon & splash dari public/icon.svg
 const svg = readFileSync(join(root, 'public/icon.svg'))
@@ -85,7 +85,7 @@ for (const d of splashDirs) {
   const { width, height } = await sharp(p).metadata()
   const logo = Math.round(Math.min(width, height) * 0.28)
   const glyph = await sharp(svg, { density: 384 }).resize(logo, logo).png().toBuffer()
-  const buf = await sharp({ create: { width, height, channels: 4, background: '#047857' } }).composite([{ input: glyph, gravity: 'center' }]).png().toBuffer()
+  const buf = await sharp({ create: { width, height, channels: 4, background: '#1565b8' } }).composite([{ input: glyph, gravity: 'center' }]).png().toBuffer()
   writeFileSync(p, buf)
 }
 

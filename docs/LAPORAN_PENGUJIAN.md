@@ -25,3 +25,28 @@ Tanggal: 2026-12-12. Lingkungan uji: sandbox cloud (tanpa Android SDK; akses she
 - Edge Function `admin-users`, `rfid-scan`, `wa-send`: terpasang tetapi **belum dipanggil** (shell tidak bisa menjangkau Supabase).
 - APK rilis bertanda tangan, pemasangan di HP, alur pembaruan APK: **belum dilakukan**; menunggu secret penandatanganan di GitHub (lihat README).
 - Apakah APK debug benar-benar berjalan di HP: belum diuji.
+
+
+---
+# Tambahan: Login siswa NISN dan tema biru muda (2026-12-12)
+
+Data produksi yang ada sebelum perubahan (1 siswa "Agus", 1 presensi, akun admin, 6 kelas) tidak diubah. Migrasi 006 dan 007 bersifat aditif.
+
+| # | Pengujian | Cara | Hasil |
+|---|-----------|------|-------|
+| 15 | Akun siswa baru (flag wajib ganti password): tanpa peran efektif, tidak melihat siswa/presensi, tidak bisa memakai RPC staf | SQL (transaksi di-rollback) | Lulus setelah perbaikan (lihat #20) |
+| 16 | Setelah flag dimatikan: hanya melihat siswa, presensi, dan profil miliknya; tidak melihat siswa lain; tidak bisa mengubah siswa, peran, atau flag sendiri; tidak bisa insert presensi; tidak bisa membaca `kedip_login_attempts` | SQL | Lulus |
+| 17 | Akun dinonaktifkan: peran NULL, 0 baris siswa/presensi | SQL | Lulus |
+| 18 | Admin tetap berfungsi (`kedip_db_usage`, `kedip_dashboard`) | SQL | Lulus |
+| 19 | Siswa tidak bisa `kedip_scan`, `kedip_create_device`, `kedip_db_usage`, `kedip_promote_apply` | SQL | Lulus |
+| 20 | **Temuan**: pola `kedip_role() <> 'ADMIN'` dan `not in (...)` tidak menolak akun tanpa peran (NULL). Berlaku untuk akun nonaktif/tanpa profil sejak awal. | Ditemukan oleh uji #15, diperbaiki di migrasi 007 dan diuji ulang | Diperbaiki |
+| 21 | Alur UI dengan backend tiruan (Playwright, 360/768/1280 px): login Siswa/Staf; siswa baru dialihkan ke halaman ganti password; siswa ke /dashboard dan /guru dialihkan ke /portal; menu siswa/admin; tanpa scroll horizontal; tanpa error JS | Playwright, jaringan Supabase di-mock | Lulus |
+| 22 | Tampilan tema biru muda diperiksa lewat tangkapan layar (login, dashboard 360 dan 1280 px) | Visual | Baik |
+| 23 | Build web dan `npm test` | lokal | Lulus |
+
+## Belum diuji secara nyata (jangan dianggap berhasil)
+- **Edge Function `auth-login`, `change-password`, `admin-users` (aksi baru)**: sudah ter-deploy tetapi belum pernah dipanggil, karena shell sandbox tidak dapat menjangkau Supabase. Logika pembatasan login (5 gagal = kunci 15 menit), ganti password, dan pembuatan akun NISN belum terbukti jalan end-to-end. Uji pertama harus dilakukan setelah deploy: login admin, tambah siswa ber-NISN 10 digit, login sebagai siswa, ganti password, lalu coba nonaktifkan/reset akun.
+- Penerapan password awal NISN bergantung pada pengaturan Supabase Auth: bila "Leaked password protection" diaktifkan, NISN (angka sederhana) dapat ditolak saat akun dibuat; bila panjang minimum password diatur lebih dari 10, akun gagal dibuat.
+- Unggah foto/kartu siswa dengan foto, pada akun siswa: kebijakan storage belum diuji dengan akun siswa.
+- Halaman lain (Presensi, Siswa, Kelas, Rekap, Pengaturan) diberi tema otomatis lewat token warna; belum diperiksa satu per satu secara visual. Android/Capacitor: tema ikut karena APK memuat web yang sama, tetapi APK baru belum dibangun ulang.
+- Backup Google Drive dan koneksi WhatsApp API otomatis: belum dibuat (lihat catatan di pesan serah terima).

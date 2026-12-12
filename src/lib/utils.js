@@ -1,7 +1,7 @@
 export const STATUS = {
-  HADIR: { label: 'Hadir', short: 'H', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300', bar: '#10b981' },
+  HADIR: { label: 'Hadir', short: 'H', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300', bar: '#22c55e' },
   TERLAMBAT: { label: 'Terlambat', short: 'T', cls: 'bg-amber-100 text-amber-800 border-amber-300', bar: '#f59e0b' },
-  SAKIT: { label: 'Sakit', short: 'S', cls: 'bg-sky-100 text-sky-800 border-sky-300', bar: '#0ea5e9' },
+  SAKIT: { label: 'Sakit', short: 'S', cls: 'bg-teal-100 text-teal-800 border-teal-300', bar: '#14b8a6' },
   IZIN: { label: 'Izin', short: 'I', cls: 'bg-violet-100 text-violet-800 border-violet-300', bar: '#8b5cf6' },
   ALFA: { label: 'Alfa', short: 'A', cls: 'bg-red-100 text-red-800 border-red-300', bar: '#ef4444' },
   CABUT: { label: 'Cabut', short: 'C', cls: 'bg-slate-200 text-slate-800 border-slate-400', bar: '#64748b' },
