@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth'
 import { useClasses, fetchAll } from '../lib/hooks'
 import { compressImage, normalizeWa, chunk } from '../lib/utils'
 import { readSheet, mapStudentRows, writeXlsx, downloadStudentTemplate } from '../lib/excel'
+import PhotoPicker from '../components/PhotoPicker'
 import { PageTitle, Loading, ErrorBox, Empty, Avatar, Modal, Field, Pager, Confirm, useToast, Spinner } from '../components/ui'
 
 const PAGE = 25
@@ -78,7 +79,7 @@ function StudentForm({ student, classes, onClose, onSaved }) {
         <Field label="WhatsApp orang tua" hint="Contoh 081234567890; disimpan sebagai 62..."><input className="input" inputMode="tel" value={f.parent_wa} onChange={(e) => set('parent_wa', e.target.value)} /></Field>
         <Field label="UID RFID" hint="Tempelkan kartu pada alat RFID USB di kolom ini, atau ketik UID"><input className="input font-mono" value={f.rfid_uid} onChange={(e) => set('rfid_uid', e.target.value.toUpperCase())} autoCapitalize="characters" /></Field>
         <div className="sm:col-span-2"><Field label="Alamat"><textarea className="input" rows={2} value={f.address} onChange={(e) => set('address', e.target.value)} /></Field></div>
-        <div className="sm:col-span-2"><Field label="Foto (dikompres otomatis)" hint="Format JPG/PNG/WebP; diperkecil sebelum diunggah"><input type="file" accept="image/*" className="input !py-2" onChange={(e) => setFile(e.target.files?.[0] || null)} /></Field></div>
+        <div className="sm:col-span-2"><span className="label">Foto (dikompres otomatis)</span><PhotoPicker value={file} onChange={setFile} disabled={busy} /><span className="mt-1 block text-xs text-slate-500">Ambil dari kamera atau galeri, potong, lalu diperkecil otomatis sebelum diunggah</span></div>
       </div>
     </Modal>
   )

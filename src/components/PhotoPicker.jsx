@@ -1,0 +1,82 @@
+import { useEffect, useRef, useState } from 'react'
+import { Camera, Image as ImageIcon, RotateCcw, Trash2, Check } from 'lucide-react'
+
+// Ambil foto dari kamera HP atau galeri, pratinjau, potong (rasio 3:4), lalu keluarkan File.
+// Kompresi akhir dilakukan pemanggil (compressImage). Kamera memakai atribut capture (Chrome Android);
+// bila tidak didukung, perangkat membuka pemilih file biasa, jadi galeri selalu tersedia.
+const W = 300, H = 400, OUT_W = 720, OUT_H = 960
+
+export default function PhotoPicker({ value, onChange, disabled }) {
+  const camRef = useRef(null), galRef = useRef(null), cvs = useRef(null)
+  const [src, setSrc] = useState(null) // ImageBitmap yang sedang dipotong
+  const [zoom, setZoom] = useState(1), [px, setPx] = useState(0), [py, setPy] = useState(0)
+  const [err, setErr] = useState('')
+  const [preview, setPreview] = useState(null)
+
+  useEffect(() => {
+    if (!value) { setPreview(null); return }
+    const u = URL.createObjectURL(value); setPreview(u)
+    return () => URL.revokeObjectURL(u)
+  }, [value])
+
+  const draw = (bmp, z, x, y, w = W, h = H, c = cvs.current) => {
+    if (!c || !bmp) return
+    c.width = w; c.height = h
+    const base = Math.max(w / bmp.width, h / bmp.height) * z
+    const dw = bmp.width * base, dh = bmp.height * base
+    const ox = (w - dw) / 2 + x * (dw - w) / 2, oy = (h - dh) / 2 + y * (dh - h) / 2
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(bmp, ox, oy, dw, dh)
+  }
+  useEffect(() => { if (src) draw(src, zoom, px, py) }, [src, zoom, px, py])
+
+  const pick = async (f) => {
+    setErr('')
+    if (!f) return
+    if (!/^image\//.test(f.type)) return setErr('Berkas harus berupa gambar.')
+    if (f.size > 25 * 1024 * 1024) return setErr('Foto terlalu besar (maks 25 MB).')
+    try { const b = await createImageBitmap(f); setZoom(1); setPx(0); setPy(0); setSrc(b) }
+    catch { setErr('Gambar tidak dapat dibaca. Coba foto lain.') }
+  }
+  const use = () => {
+    const c = document.createElement('canvas')
+    draw(src, zoom, px, py, OUT_W, OUT_H, c) // render ulang resolusi penuh
+    c.toBlob((b) => {
+      if (!b) return setErr('Gagal memproses foto.')
+      onChange(new File([b], 'foto.jpg', { type: 'image/jpeg' })); setSrc(null)
+    }, 'image/jpeg', 0.9)
+  }
+  const cancel = () => setSrc(null)
+  const reset = () => { onChange(null); setSrc(null); setErr('') }
+
+  return (
+    <div className="space-y-2">
+      <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" data-testid="foto-kamera" disabled={disabled} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
+      <input ref={galRef} type="file" accept="image/*" className="hidden" data-testid="foto-galeri" disabled={disabled} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
+      {src ? (
+        <div className="space-y-2">
+          <canvas ref={cvs} className="mx-auto block max-w-full rounded-xl border border-brand-200 bg-white" style={{ width: W, height: 'auto', aspectRatio: `${W}/${H}` }} />
+          <label className="block text-xs font-semibold text-slate-600">Perbesar
+            <input type="range" min="1" max="3" step="0.05" value={zoom} onChange={(e) => setZoom(+e.target.value)} className="w-full" /></label>
+          <label className="block text-xs font-semibold text-slate-600">Geser kiri-kanan
+            <input type="range" min="-1" max="1" step="0.02" value={px} onChange={(e) => setPx(+e.target.value)} className="w-full" /></label>
+          <label className="block text-xs font-semibold text-slate-600">Geser atas-bawah
+            <input type="range" min="-1" max="1" step="0.02" value={py} onChange={(e) => setPy(+e.target.value)} className="w-full" /></label>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-primary" onClick={use}><Check size={18} /> Gunakan foto</button>
+            <button type="button" className="btn-secondary" onClick={cancel}>Batal</button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          {preview && <img src={preview} alt="Pratinjau foto" className="h-28 w-[84px] rounded-lg border border-brand-200 object-cover" />}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-secondary" disabled={disabled} onClick={() => camRef.current?.click()}>{preview ? <RotateCcw size={18} /> : <Camera size={18} />} {preview ? 'Ambil ulang' : 'Ambil foto'}</button>
+            <button type="button" className="btn-secondary" disabled={disabled} onClick={() => galRef.current?.click()}><ImageIcon size={18} /> Pilih dari galeri</button>
+            {preview && <button type="button" className="btn-secondary" disabled={disabled} onClick={reset}><Trash2 size={18} /> Hapus pilihan</button>}
+          </div>
+        </div>
+      )}
+      {err && <p className="text-sm font-semibold text-red-700" role="alert">{err}</p>}
+    </div>
+  )
+}
