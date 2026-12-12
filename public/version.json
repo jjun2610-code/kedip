@@ -3,11 +3,17 @@
   "latestVersion": "1.0.0",
   "versionCode": 1,
   "releaseDate": "2026-12-11",
+  "apkVersion": "1.0.0",
+  "apkVersionCode": 1,
   "apkUrl": "",
   "apkSha256": "",
   "apkSize": 0,
   "minimumSupportedVersion": "1.0.0",
   "updateStatus": "belum-dirilis",
-  "releaseNotes": ["Rilis awal aplikasi KEDIP", "Presensi QR Code dan RFID", "Rekap, kartu siswa, kenaikan kelas, notifikasi WhatsApp"],
+  "releaseNotes": [
+    "Rilis awal aplikasi KEDIP",
+    "Presensi QR Code dan RFID",
+    "Rekap, kartu siswa, kenaikan kelas, notifikasi WhatsApp"
+  ],
   "history": []
 }

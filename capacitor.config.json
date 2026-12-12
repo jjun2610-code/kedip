@@ -1,0 +1,13 @@
+{
+  "appId": "id.sch.sdntanjungbaru.kedip",
+  "appName": "KEDIP",
+  "webDir": "dist",
+  "server": {
+    "url": "https://REPLACE_WEB_URL",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

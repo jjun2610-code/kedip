@@ -1,0 +1,42 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+  android-debug:
+    needs: web
+    runs-on: ubuntu-latest
+    env:
+      KEDIP_WEB_URL: ${{ vars.KEDIP_WEB_URL || 'https://kedip-ci.invalid' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap add android
+      - run: node scripts/android-overlay.mjs
+      - run: npx cap sync android
+      - run: node scripts/check-version.mjs
+      - name: Compile debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kedip-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 7
