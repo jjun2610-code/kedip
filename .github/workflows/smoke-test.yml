@@ -1,0 +1,15 @@
+name: Smoke test login siswa (produksi)
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Jalankan uji end-to-end
+        env:
+          KEDIP_ADMIN_PASSWORD: ${{ secrets.KEDIP_ADMIN_PASSWORD }}
+        run: node scripts/smoke-test.mjs
