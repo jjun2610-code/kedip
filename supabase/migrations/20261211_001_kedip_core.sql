@@ -187,8 +187,7 @@ create or replace function public.kedip_audit_trg() returns trigger language plp
 $$ begin
   insert into public.kedip_activity_logs(user_id, action, entity, entity_id, detail)
   values (auth.uid(), tg_op, tg_table_name, coalesce((case when tg_op='DELETE' then old.id else new.id end)::text, ''),
-    case when tg_op='DELETE' then jsonb_build_object('old', to_jsonb(old) - 'photo_path')
-         when tg_op='UPDATE' then jsonb_build_object('new', to_jsonb(new))
+    case when tg_op='DELETE' then jsonb_build_object('old', to_jsonb(old))
          else jsonb_build_object('new', to_jsonb(new)) end);
   return null; end $$;
 create trigger kedip_students_audit after insert or update or delete on public.kedip_students for each row execute function public.kedip_audit_trg();

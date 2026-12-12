@@ -1,10 +1,10 @@
 {
   "appName": "KEDIP",
-  "latestVersion": "1.1.0",
-  "versionCode": 2,
+  "latestVersion": "1.1.1",
+  "versionCode": 3,
   "releaseDate": "2026-12-12",
-  "apkVersion": "1.1.0",
-  "apkVersionCode": 2,
+  "apkVersion": "1.1.1",
+  "apkVersionCode": 3,
   "apkUrl": "",
   "apkSha256": "",
   "apkSize": 0,
@@ -14,7 +14,8 @@
     "Login siswa dengan NISN dan wajib ganti password awal",
     "Pembatasan percobaan login",
     "Kartu, kalender, dan profil siswa",
-    "Tema baru biru muda"
+    "Tema baru biru muda",
+    "Perbaikan tampilan Pengaturan di layar HP"
   ],
   "history": []
 }

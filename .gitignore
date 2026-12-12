@@ -6,3 +6,5 @@ android
 keystore.properties
 .env.local
 .DS_Store
+
+firmware/**/config.h

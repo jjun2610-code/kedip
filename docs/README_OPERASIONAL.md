@@ -36,3 +36,6 @@ Mode LINK aktif secara bawaan. Mode GATEWAY hanya jalan bila Admin mengaktifkann
 - Pembatasan login: 5 kali gagal berturut-turut mengunci username 15 menit (`kedip_login_attempts`, hanya dapat diakses service role). Reset Admin membuka kunci.
 - Admin dapat nonaktifkan/aktifkan, reset (kembali ke NISN + wajib ganti), dan hapus akun di Data Guru & Akun.
 - Hak akses siswa: profil, presensi dan rekap sendiri, kalender akademik, kartu sendiri, ganti password.
+
+## Firmware RFID (contoh)
+Lihat `firmware/esp32-rc522/` (salin `config.example.h` menjadi `config.h`, isi WiFi, kunci perangkat, dan sertifikat akar). Tap hanya dianggap tersimpan bila server menjawab `ok`; saat koneksi gagal perangkat menampilkan kegagalan. Belum diuji dengan perangkat.

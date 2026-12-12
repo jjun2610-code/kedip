@@ -49,7 +49,7 @@ function Sekolah() {
   return (
     <div className="space-y-3">
       <div className="card flex flex-wrap items-center gap-4"><img src={publicUrl(settings.logo_path) || '/icon.svg'} alt="Logo" className="h-20 w-20 rounded-xl border object-contain" />
-        <div><div className="label">Logo sekolah (PNG/JPG, maks 2 MB)</div><input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => upload(e.target.files?.[0])} /></div></div>
+        <div className="min-w-0 max-w-full"><div className="label">Logo sekolah (PNG/JPG, maks 2 MB)</div><input type="file" className="block w-full max-w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-100 file:px-3 file:py-2 file:font-semibold file:text-brand-800" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => upload(e.target.files?.[0])} /></div></div>
       <SettingsForm keys={['school_name', 'school_address', 'principal_name', 'principal_nip', 'academic_year', 'semester']}>
         {(f, set) => <>
           <Field label="Nama sekolah"><input className="input" value={f.school_name} onChange={(e) => set('school_name', e.target.value)} /></Field>

@@ -50,3 +50,18 @@ Data produksi yang ada sebelum perubahan (1 siswa "Agus", 1 presensi, akun admin
 - Unggah foto/kartu siswa dengan foto, pada akun siswa: kebijakan storage belum diuji dengan akun siswa.
 - Halaman lain (Presensi, Siswa, Kelas, Rekap, Pengaturan) diberi tema otomatis lewat token warna; belum diperiksa satu per satu secara visual. Android/Capacitor: tema ikut karena APK memuat web yang sama, tetapi APK baru belum dibangun ulang.
 - Backup Google Drive dan koneksi WhatsApp API otomatis: belum dibuat (lihat catatan di pesan serah terima).
+
+
+---
+# Tambahan: audit visual semua halaman admin (2026-12-12 sore)
+
+| # | Pengujian | Cara | Hasil |
+|---|-----------|------|-------|
+| 24 | 11 halaman admin (Presensi, Siswa, Kelas, Rekap, WhatsApp, Pengaturan, Scan, Aplikasi HP, Lainnya, Kalender, Kartu) pada 360 px dan 1280 px: tidak ada scroll horizontal halaman dan tidak ada error JavaScript | Playwright, backend tiruan | Lulus setelah 1 perbaikan |
+| 25 | **Temuan**: Pengaturan melebar (377 px pada layar 360 px) karena kolom unggah logo | Ditemukan oleh uji #24, diperbaiki | Diperbaiki, diuji ulang: 360/360 |
+| 26 | Tabel Rekap di HP bergulir horizontal di dalam kartunya (disengaja); halaman tidak ikut bergulir | Visual | Baik |
+
+Catatan: data pada uji ini tiruan, jadi uji ini tidak membuktikan pengambilan data nyata atau fungsi tombol (tambah, simpan, ekspor, cetak).
+
+## Contoh firmware ESP32+RC522
+`firmware/esp32-rc522/` berisi contoh program dan konfigurasi. **Belum dikompilasi dan belum diuji dengan perangkat.** Sertifikat akar harus diisi dan diverifikasi sendiri; contoh ini tidak memakai mode tanpa verifikasi sertifikat.
