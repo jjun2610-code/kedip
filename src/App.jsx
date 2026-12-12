@@ -20,6 +20,7 @@ import Lainnya from './pages/Lainnya'
 import GantiPassword from './pages/GantiPassword'
 import KartuSaya from './pages/KartuSaya'
 import Kalender from './pages/Kalender'
+import FotoCepat from './pages/FotoCepat'
 
 function Guard({ roles, perm, children }) {
   const { profile, role, can, loading } = useAuth()
@@ -55,6 +56,7 @@ export default function App() {
               <Route path="/scan" element={<Guard roles={STAFF}><Scan /></Guard>} />
               <Route path="/presensi" element={<Guard roles={STAFF}><Presensi /></Guard>} />
               <Route path="/siswa" element={<Guard roles={STAFF}><Siswa /></Guard>} />
+              <Route path="/foto-cepat" element={<Guard roles={['ADMIN', 'GURU']}><FotoCepat /></Guard>} />
               <Route path="/kartu" element={<Guard roles={STAFF}><Kartu /></Guard>} />
               <Route path="/guru" element={<Guard roles={['ADMIN']}><Guru /></Guard>} />
               <Route path="/kelas" element={<Guard roles={['ADMIN', 'TU']} perm="kelas"><Kelas /></Guard>} />
