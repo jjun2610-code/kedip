@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node scripts/check-version.mjs"
+    "test": "node scripts/check-version.mjs && npm run test:functions",
+    "test:functions": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test supabase/functions/tests/*.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",

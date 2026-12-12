@@ -1,0 +1,91 @@
+// backup-run: backup database KEDIP ke Google Drive (privat) + verifikasi + rotasi.
+// Pemicu: Admin (JWT) = MANUAL, atau penjadwal dengan header x-backup-secret = OTOMATIS.
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { Drive } from "./drive.ts";
+import { runBackup, type BPorts, type BackupRow, type Kind } from "./backup.ts";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-backup-secret",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
+const must = <T>(r: { data: T; error: { message: string } | null }): T => { if (r.error) throw new Error(r.error.message); return r.data; };
+function safeEq(a: string, b: string): boolean { // perbandingan waktu-konstan
+  const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
+  let d = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) d |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return d === 0;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "Metode tidak diizinkan" }, 405);
+  try {
+    const cid = Deno.env.get("GOOGLE_CLIENT_ID"), sec = Deno.env.get("GOOGLE_CLIENT_SECRET"), rt = Deno.env.get("GOOGLE_REFRESH_TOKEN");
+    if (!cid || !sec || !rt) return json({ error: "Google Drive belum dikonfigurasi di server" }, 503);
+    const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+    // Otorisasi
+    let kind: Kind, userId: string | null = null;
+    const cron = req.headers.get("x-backup-secret");
+    const cronSecret = Deno.env.get("BACKUP_CRON_SECRET") ?? "";
+    if (cron) {
+      if (cronSecret.length < 24 || !safeEq(cron, cronSecret)) return json({ error: "Tidak berhak" }, 403);
+      kind = "OTOMATIS";
+    } else {
+      const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /i, "");
+      const { data: u, error } = await db.auth.getUser(token);
+      if (error || !u?.user) return json({ error: "Sesi tidak valid" }, 401);
+      const { data: me } = await db.from("kedip_profiles").select("role, active, must_change_password").eq("id", u.user.id).maybeSingle();
+      if (!me || !me.active || me.must_change_password || me.role !== "ADMIN") return json({ error: "Hanya Admin" }, 403);
+      kind = "MANUAL"; userId = u.user.id;
+    }
+
+    const ports: BPorts = {
+      async readTable(name, from, to) {
+        const { data, error } = await db.from(name).select("*").order("created_at", { ascending: true, nullsFirst: true }).range(from, to);
+        if (error) { // tabel tanpa created_at (mis. settings, drive_folders)
+          const r = await db.from(name).select("*").range(from, to);
+          if (r.error) throw new Error(`${name}: ${r.error.message}`);
+          return r.data ?? [];
+        }
+        return data ?? [];
+      },
+      async running() {
+        const cutoff = new Date(Date.now() - 10 * 60_000).toISOString();
+        must(await db.from("kedip_backups").update({ status: "GAGAL", error: "Terhenti (melebihi 10 menit)", finished_at: new Date().toISOString() }).eq("status", "BERJALAN").lt("started_at", cutoff));
+        const rows = must(await db.from("kedip_backups").select("id").eq("status", "BERJALAN").limit(1));
+        return (rows ?? []).length > 0;
+      },
+      async startRow(k, uid) { return must(await db.from("kedip_backups").insert({ kind: k, status: "BERJALAN", created_by: uid }).select("id").single()).id; },
+      async finishOk(id, v) {
+        const now = new Date().toISOString();
+        must(await db.from("kedip_backups").update({ status: "BERHASIL", file_id: v.file_id, size_bytes: v.size_bytes, sha256: v.sha256, row_counts: v.row_counts, verified_at: now, finished_at: now, error: null }).eq("id", id));
+      },
+      async finishFail(id, error) { must(await db.from("kedip_backups").update({ status: "GAGAL", error: error.slice(0, 900), finished_at: new Date().toISOString() }).eq("id", id)); },
+      async insertFile(row) { return must(await db.from("kedip_files").insert(row).select("id, drive_file_id").single()); },
+      async getFolders() {
+        const rows = must(await db.from("kedip_drive_folders").select("key, drive_folder_id")) ?? [];
+        return Object.fromEntries(rows.map((r: { key: string; drive_folder_id: string }) => [r.key, r.drive_folder_id]));
+      },
+      async saveFolder(key, driveId) { must(await db.from("kedip_drive_folders").upsert({ key, drive_folder_id: driveId, updated_at: new Date().toISOString() })); },
+      async listRotatable() {
+        const rows = must(await db.from("kedip_backups").select("id, kind, status, started_at, rotated_at, file_id, kedip_files(drive_file_id)").eq("kind", "OTOMATIS").eq("status", "BERHASIL").is("rotated_at", null).order("started_at", { ascending: false })) ?? [];
+        return rows.map((r: any): BackupRow & { drive_file_id: string | null } => ({ id: r.id, kind: r.kind, status: r.status, started_at: r.started_at, rotated_at: r.rotated_at, file_id: r.file_id, drive_file_id: r.kedip_files?.drive_file_id ?? null }));
+      },
+      async markRotated(backupId, fileId) {
+        must(await db.from("kedip_backups").update({ rotated_at: new Date().toISOString() }).eq("id", backupId));
+        must(await db.from("kedip_files").update({ deleted_at: new Date().toISOString() }).eq("id", fileId));
+      },
+      async log(action, detail) { must(await db.from("kedip_activity_logs").insert({ user_id: userId, action, entity: "kedip_backups", entity_id: String(detail.backup_id ?? ""), detail })); },
+      drive: new Drive({ clientId: cid, clientSecret: sec, refreshToken: rt }),
+      now: () => new Date(),
+    };
+    const r = await runBackup(ports, kind, userId);
+    return json(r, r.ok ? 200 : (r.backup_id ? 500 : 409));
+  } catch (e) {
+    console.error("backup-run", e instanceof Error ? e.name + ": " + e.message.slice(0, 200) : "error");
+    return json({ error: "Terjadi kesalahan server" }, 500);
+  }
+});
