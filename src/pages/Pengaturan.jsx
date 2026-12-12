@@ -4,6 +4,7 @@ import { supabase, SUPABASE_URL, publicUrl, errMsg } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { fmtBytes, fmtDate, fmtDateTime, downloadBlob, normalizeWa, cx, todayStr } from '../lib/utils'
 import { fetchAll } from '../lib/hooks'
+import BackupDrive from '../components/BackupDrive'
 import { PageTitle, Loading, ErrorBox, Empty, Modal, Field, Confirm, Pager, useToast, Spinner } from '../components/ui'
 
 const TABS = [['sekolah', 'Sekolah', School], ['presensi', 'Presensi', Clock], ['libur', 'Hari Libur', CalendarOff], ['wa', 'WhatsApp', MessageCircle], ['rfid', 'Perangkat RFID', Cpu], ['kuota', 'Kuota & Backup', HardDrive], ['log', 'Log Aktivitas', ScrollText]]
@@ -160,7 +161,8 @@ function Kuota() {
           {bar(u.storage_bytes, LIM_ST, 'Storage foto & logo (KEDIP)', 'Foto dikompres otomatis sebelum diunggah.')}
           <p className="text-sm text-slate-600">Baris data: {u.rows.students} siswa · {u.rows.attendance} presensi · {u.rows.logs} log. Bandwidth (egress, batas 5 GB/bulan) dan 500.000 pemanggilan Edge Function dipantau di dashboard Supabase (Organization → Usage).</p></>}
       </div>
-      <div className="card"><h2 className="mb-1 font-bold">Backup data</h2>
+      <BackupDrive />
+      <div className="card"><h2 className="mb-1 font-bold">Unduh backup ke perangkat (cadangan terakhir)</h2>
         <p className="mb-3 text-sm text-slate-600">Paket Free tidak menyediakan backup otomatis yang dapat dipulihkan sendiri. Unduh backup lengkap (JSON) secara berkala, minimal seminggu sekali. {last ? <>Backup terakhir dari perangkat ini: <b>{fmtDateTime(last)}</b>{days > 7 && <span className="font-semibold text-red-600"> ({days} hari lalu - segera cadangkan!)</span>}.</> : <b className="text-red-600">Belum pernah backup dari perangkat ini.</b>}</p>
         <button className="btn-primary" disabled={busy} onClick={backup}>{busy ? <Spinner /> : <DatabaseBackup size={18} />} Unduh backup lengkap</button></div>
     </div>
