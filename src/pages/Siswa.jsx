@@ -23,7 +23,7 @@ function StudentForm({ student, classes, onClose, onSaved }) {
   const { role } = useAuth()
   const [f, setF] = useState(() => ({
     nisn: student?.nisn || '', full_name: student?.full_name || '', gender: student?.gender || 'L', class_id: student?.class_id || '',
-    address: student?.address || '', parent_wa: student?.parent_wa || '', rfid_uid: student?.rfid_uid || '',
+    address: student?.address || '', birth_place: student?.birth_place || '', birth_date: student?.birth_date || '', parent_wa: student?.parent_wa || '', rfid_uid: student?.rfid_uid || '',
   }))
   const [busy, setBusy] = useState(false)
   const [file, setFile] = useState(null)
@@ -37,7 +37,7 @@ function StudentForm({ student, classes, onClose, onSaved }) {
     const rfid = f.rfid_uid ? f.rfid_uid.trim().toUpperCase().replace(/[^0-9A-F]/g, '') : null
     if (f.rfid_uid && (!rfid || rfid.length < 4)) return toast.error('UID RFID tidak valid (heksadesimal, minimal 4 karakter)')
     setBusy(true)
-    const row = { nisn: f.nisn || null, full_name: f.full_name.trim(), gender: f.gender, class_id: f.class_id || null, address: f.address.trim(), parent_wa: wa, rfid_uid: rfid || null }
+    const row = { nisn: f.nisn || null, full_name: f.full_name.trim(), gender: f.gender, class_id: f.class_id || null, address: f.address.trim(), birth_place: f.birth_place.trim() || null, birth_date: f.birth_date || null, parent_wa: wa, rfid_uid: rfid || null }
     try {
       let id = student?.id
       if (student && student.class_id !== row.class_id && student.class_id && row.class_id) {
@@ -74,6 +74,8 @@ function StudentForm({ student, classes, onClose, onSaved }) {
         <Field label="Jenis kelamin"><select className="input" value={f.gender} onChange={(e) => set('gender', e.target.value)}><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></Field>
         <Field label="Kelas"><select className="input" value={f.class_id} onChange={(e) => set('class_id', e.target.value)}><option value="">- Belum ada kelas -</option>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
         <Field label="WhatsApp orang tua" hint="Contoh 081234567890; disimpan sebagai 62..."><input className="input" inputMode="tel" value={f.parent_wa} onChange={(e) => set('parent_wa', e.target.value)} /></Field>
+        <Field label="Tempat lahir"><input className="input" maxLength={80} value={f.birth_place} onChange={(e) => set('birth_place', e.target.value)} /></Field>
+        <Field label="Tanggal lahir"><input type="date" className="input" min="1990-01-01" max={new Date().toISOString().slice(0, 10)} value={f.birth_date} onChange={(e) => set('birth_date', e.target.value)} /></Field>
         <Field label="UID RFID" hint="Tempelkan kartu pada alat RFID USB di kolom ini, atau ketik UID"><input className="input font-mono" value={f.rfid_uid} onChange={(e) => set('rfid_uid', e.target.value.toUpperCase())} autoCapitalize="characters" /></Field>
         <div className="sm:col-span-2"><Field label="Alamat"><textarea className="input" rows={2} value={f.address} onChange={(e) => set('address', e.target.value)} /></Field></div>
         <div className="sm:col-span-2"><span className="label">Foto (dikompres otomatis)</span><PhotoPicker value={file} onChange={setFile} disabled={busy} /><span className="mt-1 block text-xs text-slate-500">Ambil dari kamera atau galeri, potong, lalu diperkecil otomatis sebelum diunggah</span></div>

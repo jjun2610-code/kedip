@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
+import KartuSettings from '../components/KartuSettings'
 import { Save, Plus, Trash2, Copy, Cpu, HardDrive, DatabaseBackup, ScrollText, School, Clock, CalendarOff, MessageCircle } from 'lucide-react'
 import { supabase, SUPABASE_URL, publicUrl, errMsg } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -61,6 +62,7 @@ function Sekolah() {
           <Field label="Semester"><select className="input" value={f.semester} onChange={(e) => set('semester', Number(e.target.value))}><option value={1}>1 (Ganjil)</option><option value={2}>2 (Genap)</option></select></Field>
         </>}
       </SettingsForm>
+      <KartuSettings />
     </div>
   )
 }
