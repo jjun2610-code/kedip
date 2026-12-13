@@ -10,6 +10,7 @@ export default function PhotoPicker({ value, onChange, disabled }) {
   const camRef = useRef(null), galRef = useRef(null), cvs = useRef(null)
   const [src, setSrc] = useState(null) // ImageBitmap yang sedang dipotong
   const [zoom, setZoom] = useState(1), [px, setPx] = useState(0), [py, setPy] = useState(0)
+  const prevRef = useRef(null)
   const [err, setErr] = useState('')
   const [preview, setPreview] = useState(null)
 
@@ -34,18 +35,26 @@ export default function PhotoPicker({ value, onChange, disabled }) {
     if (!f) return
     if (!/^image\//.test(f.type)) return setErr('Berkas harus berupa gambar.')
     if (f.size > 25 * 1024 * 1024) return setErr('Foto terlalu besar (maks 25 MB).')
+    prevRef.current = value
     try { const b = await createImageBitmap(f); setZoom(1); setPx(0); setPy(0); setSrc(b) }
     catch { setErr('Gambar tidak dapat dibaca. Coba foto lain.') }
   }
-  const use = () => {
+  // Foto langsung dianggap terpilih begitu dipotong/digeser (tidak perlu menekan "Gunakan foto" agar terunggah)
+  const commit = (bmp, z, x, y) => {
     const c = document.createElement('canvas')
-    draw(src, zoom, px, py, OUT_W, OUT_H, c) // render ulang resolusi penuh
+    draw(bmp, z, x, y, OUT_W, OUT_H, c) // render ulang resolusi penuh
     c.toBlob((b) => {
       if (!b) return setErr('Gagal memproses foto.')
-      onChange(new File([b], 'foto.jpg', { type: 'image/jpeg' })); setSrc(null)
+      onChange(new File([b], 'foto.jpg', { type: 'image/jpeg' }))
     }, 'image/jpeg', 0.9)
   }
-  const cancel = () => setSrc(null)
+  useEffect(() => {
+    if (!src) return
+    const t = setTimeout(() => commit(src, zoom, px, py), 150)
+    return () => clearTimeout(t)
+  }, [src, zoom, px, py])
+  const use = () => { commit(src, zoom, px, py); setSrc(null) }
+  const cancel = () => { setSrc(null); onChange(prevRef.current ?? null) } // batal = kembali ke pilihan sebelumnya
   const reset = () => { onChange(null); setSrc(null); setErr('') }
 
   return (

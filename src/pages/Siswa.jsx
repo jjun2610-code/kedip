@@ -53,17 +53,18 @@ function StudentForm({ student, classes, onClose, onSaved }) {
         if (error) throw error
         id = data.id
       }
-      let note = ''
+      let note = '', photoFail = false
       if (file) {
         // Foto disimpan di Google Drive (privat) lewat Edge Function; data siswa sudah tersimpan lebih dulu
         try { const { blob } = await compressImage(file); await driveUpload('FOTO_SISWA', id, blob) }
-        catch (e) { note += ` PERINGATAN: data tersimpan, tetapi foto gagal diunggah: ${errMsg(e)}` }
+        catch (e) { photoFail = true; note += ` PERINGATAN: data tersimpan, tetapi foto gagal diunggah: ${errMsg(e)}` }
       }
       if (role === 'ADMIN' && !student && row.nisn) {
-        try { const r = await ensureAccounts([id]); note = r.created ? ' Akun login siswa dibuat (username dan password awal = NISN).' : r.skipped.length ? ` Akun belum dibuat: ${r.skipped[0]}` : '' }
-        catch (e) { note = ` Akun login belum dibuat: ${errMsg(e)}` }
+        try { const r = await ensureAccounts([id]); note += r.created ? ' Akun login siswa dibuat (username dan password awal = NISN).' : r.skipped.length ? ` Akun belum dibuat: ${r.skipped[0]}` : '' }
+        catch (e) { note += ` Akun login belum dibuat: ${errMsg(e)}` }
       }
-      toast.ok('Data siswa disimpan.' + note); onSaved()
+      if (photoFail) toast.error('Data siswa disimpan.' + note); else toast.ok('Data siswa disimpan.' + note)
+      onSaved()
     } catch (e) { toast.error(errMsg(e)) } finally { setBusy(false) }
   }
   return (
