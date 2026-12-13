@@ -42,7 +42,7 @@ export default function BackupDrive() {
       </div>
       <p className="mb-3 text-sm text-slate-600">
         Setiap backup diunggah ke Drive privat, lalu <b>diunduh ulang dan diperiksa</b> (ukuran, hash, isi, jumlah baris) sebelum dinyatakan berhasil.
-        Backup otomatis terjadwal <b>belum diaktifkan</b>; saat ini hanya manual. Pemulihan (restore) belum tersedia.
+        Backup otomatis berjalan setiap hari pukul 02:00 WIB (14 harian, 8 mingguan, 12 bulanan disimpan); backup manual tidak pernah dihapus otomatis. Pemulihan (restore) belum tersedia.
       </p>
       {rows && (stale
         ? <p className="mb-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-2 text-sm font-semibold text-amber-800"><AlertTriangle size={18} className="mt-0.5 shrink-0" />{last ? `Backup berhasil terakhir ${days} hari lalu. Segera buat backup baru.` : 'Belum ada backup berhasil di Drive.'}</p>

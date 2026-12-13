@@ -1,23 +1,17 @@
 // backup-run: backup database KEDIP ke Google Drive (privat) + verifikasi + rotasi.
-// Pemicu: Admin (JWT) = MANUAL, atau penjadwal dengan header x-backup-secret = OTOMATIS.
+// Pemicu: Admin (JWT) = MANUAL, atau penjadwal database (pg_cron) dengan token sekali pakai x-backup-token = OTOMATIS.
+// Token dibuat oleh database (tabel kedip_backup_triggers, tidak bisa ditulis klien), berlaku 5 menit, dihapus saat dipakai.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Drive } from "./drive.ts";
 import { runBackup, type BPorts, type BackupRow, type Kind } from "./backup.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-backup-secret",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-backup-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const must = <T>(r: { data: T; error: { message: string } | null }): T => { if (r.error) throw new Error(r.error.message); return r.data; };
-function safeEq(a: string, b: string): boolean { // perbandingan waktu-konstan
-  const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
-  let d = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) d |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  return d === 0;
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Metode tidak diizinkan" }, 405);
@@ -28,10 +22,12 @@ Deno.serve(async (req) => {
 
     // Otorisasi
     let kind: Kind, userId: string | null = null;
-    const cron = req.headers.get("x-backup-secret");
-    const cronSecret = Deno.env.get("BACKUP_CRON_SECRET") ?? "";
-    if (cron) {
-      if (cronSecret.length < 24 || !safeEq(cron, cronSecret)) return json({ error: "Tidak berhak" }, 403);
+    const trig = req.headers.get("x-backup-token");
+    if (trig) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(trig)) return json({ error: "Tidak berhak" }, 403);
+      // atomik: hapus-dan-kembalikan, sehingga token hanya bisa dipakai sekali
+      const { data: used } = await db.from("kedip_backup_triggers").delete().eq("token", trig).gt("created_at", new Date(Date.now() - 5 * 60_000).toISOString()).select("token");
+      if (!used || used.length !== 1) return json({ error: "Tidak berhak" }, 403);
       kind = "OTOMATIS";
     } else {
       const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /i, "");
