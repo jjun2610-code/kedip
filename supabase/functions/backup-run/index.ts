@@ -4,6 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Drive } from "./drive.ts";
 import { runBackup, type BPorts, type BackupRow, type Kind } from "./backup.ts";
+import { restoreFlow, type RPorts } from "./restore.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -21,7 +22,7 @@ Deno.serve(async (req) => {
     const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
     // Otorisasi
-    let kind: Kind, userId: string | null = null;
+    let kind: Kind, userId: string | null = null, adminEmail: string | null = null;
     const trig = req.headers.get("x-backup-token");
     if (trig) {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(trig)) return json({ error: "Tidak berhak" }, 403);
@@ -36,6 +37,7 @@ Deno.serve(async (req) => {
       const { data: me } = await db.from("kedip_profiles").select("role, active, must_change_password").eq("id", u.user.id).maybeSingle();
       if (!me || !me.active || me.must_change_password || me.role !== "ADMIN") return json({ error: "Hanya Admin" }, 403);
       kind = "MANUAL"; userId = u.user.id;
+      adminEmail = u.user.email ?? null;
     }
 
     const ports: BPorts = {
@@ -78,6 +80,33 @@ Deno.serve(async (req) => {
       drive: new Drive({ clientId: cid, clientSecret: sec, refreshToken: rt }),
       now: () => new Date(),
     };
+    // Pemulihan (restore): hanya lewat jalur Admin (JWT), tidak pernah lewat token jadwal
+    let body: any = {};
+    try { body = await req.json(); } catch { /* badan kosong = backup biasa */ }
+    if (body?.action === "restore") {
+      if (kind !== "MANUAL" || !userId) return json({ error: "Tidak berhak" }, 403);
+      const rports: RPorts = {
+        ...ports,
+        async getBackup(id) {
+          const { data } = await db.from("kedip_backups").select("id,status,verified_at,sha256,size_bytes,row_counts,kedip_files(drive_file_id)").eq("id", id).maybeSingle();
+          if (!data) return null;
+          return { id: data.id, status: data.status, verified_at: data.verified_at, sha256: data.sha256, size_bytes: data.size_bytes, row_counts: data.row_counts, drive_file_id: (data as any).kedip_files?.drive_file_id ?? null };
+        },
+        async checkPassword(pw) {
+          if (!adminEmail) return false;
+          const anon = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
+          const { data, error } = await anon.auth.signInWithPassword({ email: adminEmail, password: pw });
+          return !error && data?.user?.id === userId;
+        },
+        async restoreRpc(snapshot, apply) {
+          const { data, error } = await db.rpc("kedip_restore", { p_snapshot: snapshot, p_apply: apply });
+          if (error) throw new Error(error.message);
+          return data as Record<string, unknown>;
+        },
+      };
+      const rr = await restoreFlow(rports, body, userId);
+      return json(rr.ok ? { ok: true, result: rr.result, pre_restore_backup_id: rr.pre_restore_backup_id } : { ok: false, error: rr.error, pre_restore_backup_id: rr.pre_restore_backup_id }, rr.status);
+    }
     const r = await runBackup(ports, kind, userId);
     return json(r, r.ok ? 200 : (r.backup_id ? 500 : 409));
   } catch (e) {
