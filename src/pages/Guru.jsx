@@ -1,9 +1,10 @@
 import { useEffect, useState, useCallback } from 'react'
 import { Plus, KeyRound, Trash2, Power, Pencil, UsersRound, Printer } from 'lucide-react'
-import { supabase, callFunction, errMsg } from '../lib/supabase'
+import { supabase, callFunction, errMsg, driveUpload, driveDelete } from '../lib/supabase'
+import PhotoPicker from '../components/PhotoPicker'
 import { useClasses } from '../lib/hooks'
-import { PageTitle, Loading, ErrorBox, Empty, Modal, Field, Confirm, useToast, Spinner } from '../components/ui'
-import { cx } from '../lib/utils'
+import { PageTitle, Loading, ErrorBox, Empty, Modal, Field, Confirm, useToast, Spinner, Avatar } from '../components/ui'
+import { cx, compressImage } from '../lib/utils'
 
 const ROLES = [['GURU', 'Guru'], ['TU', 'TU'], ['ADMIN', 'Admin'], ['SISWA', 'Siswa']]
 const PERMS = [['siswa', 'Kelola data siswa'], ['kelas', 'Kelola kelas'], ['presensi', 'Kelola presensi & hari libur']]
@@ -12,16 +13,23 @@ function UserForm({ user, onClose, onSaved }) {
   const toast = useToast()
   const [f, setF] = useState({ username: user?.username || '', full_name: user?.full_name || '', role: user?.role || 'GURU', nip: user?.nip || '', phone: user?.phone || '', password: '', permissions: user?.permissions || [], student_id: user?.student_id || '' })
   const [busy, setBusy] = useState(false)
+  const [file, setFile] = useState(null)
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
   const save = async () => {
     setBusy(true)
+    let uid = user?.id || null
     try {
       if (user) {
         const { error } = await supabase.from('kedip_profiles').update({ full_name: f.full_name.trim(), nip: f.nip || null, phone: f.phone || null, permissions: f.role === 'TU' ? f.permissions : [], role: f.role }).eq('id', user.id)
         if (error) throw error
       } else {
-        await callFunction('admin-users', { action: 'create', ...f, username: f.username.trim().toLowerCase() })
+        const r = await callFunction('admin-users', { action: 'create', ...f, username: f.username.trim().toLowerCase() })
+        uid = r?.id || r?.user?.id || r?.user_id || null
       }
+      if (file && uid) {
+        try { const { blob } = await compressImage(file); await driveUpload('FOTO_GURU', uid, blob) }
+        catch (e) { toast.error('Akun tersimpan, tetapi foto gagal diunggah: ' + errMsg(e)); onSaved(); return }
+      } else if (file && !uid) { toast.error('Akun dibuat. Foto belum diunggah: buka Edit akun lalu pilih foto.'); onSaved(); return }
       toast.ok('Akun disimpan'); onSaved()
     } catch (e) { toast.error(errMsg(e)) } finally { setBusy(false) }
   }
@@ -34,6 +42,7 @@ function UserForm({ user, onClose, onSaved }) {
         {!user && <Field label="Password awal *" hint="Minimal 8 karakter"><input className="input" type="text" value={f.password} onChange={(e) => set('password', e.target.value)} autoComplete="off" /></Field>}
         <Field label="NIP"><input className="input" value={f.nip} onChange={(e) => set('nip', e.target.value)} /></Field>
         <Field label="No. telepon"><input className="input" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
+        {f.role !== 'SISWA' && <div className="sm:col-span-2"><span className="label">Foto (opsional)</span>{user?.photo_file_id && !file && <div className="mb-2 flex items-center gap-3"><Avatar fileId={user.photo_file_id} name={user.full_name} size={56} /><span className="text-xs text-slate-500">Foto saat ini. Pilih foto baru untuk menggantinya.</span></div>}<PhotoPicker value={file} onChange={setFile} disabled={busy} /></div>}
         {f.role === 'TU' && (
           <div className="sm:col-span-2"><span className="label">Kewenangan TU (ditentukan Admin)</span>
             {PERMS.map(([k, l]) => <label key={k} className="flex min-h-[40px] items-center gap-2 text-sm"><input type="checkbox" checked={f.permissions.includes(k)} onChange={(e) => set('permissions', e.target.checked ? [...f.permissions, k] : f.permissions.filter((x) => x !== k))} /> {l}</label>)}</div>
@@ -98,7 +107,7 @@ export default function Guru() {
       <div className="card !p-0">
         {loading ? <Loading /> : rows.length === 0 ? <Empty>Belum ada akun.</Empty> : rows.map((u) => (
           <div key={u.id} className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3 last:border-0">
-            <div className="min-w-0 flex-1 basis-48"><div className="truncate font-semibold">{u.full_name} {!u.active && <span className="ml-1 rounded bg-slate-200 px-1.5 text-xs">nonaktif</span>}{u.must_change_password && <span className="ml-1 rounded bg-amber-100 px-1.5 text-xs text-amber-800">belum ganti password</span>}</div>
+            <Avatar fileId={u.photo_file_id} name={u.full_name} size={40} /><div className="min-w-0 flex-1 basis-40"><div className="truncate font-semibold">{u.full_name} {!u.active && <span className="ml-1 rounded bg-slate-200 px-1.5 text-xs">nonaktif</span>}{u.must_change_password && <span className="ml-1 rounded bg-amber-100 px-1.5 text-xs text-amber-800">belum ganti password</span>}</div>
               <div className="text-xs text-slate-500">@{u.username}{u.nip ? ` · NIP ${u.nip}` : ''}{u.role === 'TU' ? ` · izin: ${(u.permissions || []).join(', ') || 'tidak ada'}` : ''}</div></div>
             <div className="flex gap-1">
               {tab !== 'SISWA' && <button className="btn-ghost !px-2" title="Edit" onClick={() => setForm(u)}><Pencil size={18} /></button>}

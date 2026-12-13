@@ -129,7 +129,7 @@ export default function Scan() {
       {result && (
         <div className={cx('mt-3 rounded-2xl border-2 p-4', tone[result.kind])} role="alert" aria-live="assertive">
           <div className="flex items-center gap-3">
-            {result.student ? <Avatar path={result.student.photo_path} name={result.student.full_name} size={72} /> : null}
+            {result.student ? <Avatar path={result.student.photo_path} fileId={result.student.photo_file_id} name={result.student.full_name} size={72} /> : null}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide">
                 {result.kind === 'ok' && <><CheckCircle2 className="text-emerald-600" size={20} /> Presensi tersimpan</>}
@@ -154,7 +154,7 @@ export default function Scan() {
           <ul>
             {recent.map((r, i) => (
               <li key={i} className="flex items-center gap-3 border-t border-slate-100 px-3 py-2 text-sm">
-                <Avatar path={r.student?.photo_path} name={r.student?.full_name} size={32} />
+                <Avatar path={r.student?.photo_path} fileId={r.student?.photo_file_id} name={r.student?.full_name} size={32} />
                 <span className="min-w-0 flex-1 truncate font-medium">{r.student?.full_name}</span>
                 <span className="text-slate-500">{r.student?.class_name}</span>
                 <span className="text-slate-500">{fmtTime(r.check_in || r.at, tz)}</span>
