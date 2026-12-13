@@ -6,7 +6,7 @@ import { supabase, errMsg, callFunction, driveUpload, driveDelete } from '../lib
 import { useAuth } from '../lib/auth'
 import { useClasses, fetchAll } from '../lib/hooks'
 import { compressImage, normalizeWa, chunk } from '../lib/utils'
-import { readSheet, mapStudentRows, writeXlsx, downloadStudentTemplate } from '../lib/excel'
+import { readSheet, mapStudentRows, writeXlsx, downloadStudentTemplate, downloadStudentTemplateCsv, parseTanggal } from '../lib/excel'
 import PhotoPicker from '../components/PhotoPicker'
 import { PageTitle, Loading, ErrorBox, Empty, Avatar, Modal, Field, Pager, Confirm, useToast, Spinner } from '../components/ui'
 
@@ -128,14 +128,16 @@ function ImportModal({ onClose, onDone }) {
         if (r.nisn) seen.add(r.nisn)
         const wa = r.parent_wa ? normalizeWa(r.parent_wa) : ''
         if (r.parent_wa && !wa) errs.push('No. WA tidak valid')
-        return { ...r, parent_wa: wa || '', exists: !!r.nisn && existing.has(r.nisn), errs }
+        const bd = parseTanggal(r.birth_date)
+        if (bd === null) errs.push('Tanggal lahir tidak valid (contoh 15/08/2016)')
+        return { ...r, birth_date: bd || '', parent_wa: wa || '', exists: !!r.nisn && existing.has(r.nisn), errs }
       }))
     } catch (e) { setFileErr('Gagal membaca file: ' + errMsg(e)) }
   }
   const valid = rows?.filter((r) => !r.errs.length) || []
   const run = async () => {
     setBusy(true)
-    const payload = valid.map(({ nisn, full_name, gender, class_name, address, parent_wa, rfid_uid }) => ({ nisn, full_name, gender, class_name, address, parent_wa, rfid_uid }))
+    const payload = valid.map(({ nisn, full_name, gender, class_name, address, parent_wa, rfid_uid, birth_place, birth_date }) => ({ nisn, full_name, gender, class_name, address, parent_wa, rfid_uid, birth_place, birth_date }))
     const { data, error } = await supabase.rpc('kedip_import_students', { p_rows: payload, p_update: update })
     setBusy(false)
     if (error) return toast.error(errMsg(error))
@@ -156,7 +158,8 @@ function ImportModal({ onClose, onDone }) {
       <button className="btn-secondary" onClick={onClose}>Batal</button>
       <button className="btn-primary" disabled={!valid.length || busy} onClick={run}>{busy && <Spinner />} Impor {valid.length} baris valid</button></>}>
       <div className="mb-3 flex flex-wrap gap-2">
-        <button className="btn-secondary" onClick={downloadStudentTemplate}><FileSpreadsheet size={16} /> Unduh template Excel</button>
+        <button className="btn-secondary" onClick={() => downloadStudentTemplate().catch((e) => toast.error('Gagal mengunduh template: ' + errMsg(e)))}><FileSpreadsheet size={16} /> Unduh template Excel</button>
+        <button className="btn-secondary" onClick={() => downloadStudentTemplateCsv().catch((e) => toast.error('Gagal mengunduh template: ' + errMsg(e)))}><FileSpreadsheet size={16} /> Template CSV</button>
         <input type="file" accept=".xlsx,.csv" className="input !w-auto !py-2" onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} />
       </div>
       {fileErr && <div className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{fileErr}</div>}

@@ -1,0 +1,2 @@
+-- Kembalikan kedip_import_students ke versi tanpa kolom lahir (lihat migrasi 20261211_002 untuk definisi awal)
+-- Catatan: fungsi versi baru kompatibel mundur (kolom lahir opsional), sehingga rollback umumnya tidak diperlukan.

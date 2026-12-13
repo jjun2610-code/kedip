@@ -14,10 +14,7 @@ export function slot(i, side) {
 }
 
 export function safeName(s) { return String(s || 'kartu').replace(/[^A-Za-z0-9 ._-]/g, '').trim().replace(/\s+/g, '_').slice(0, 60) || 'kartu' }
-export function download(blob, name) {
-  const u = URL.createObjectURL(blob), a = document.createElement('a')
-  a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000)
-}
+export { downloadBlob as download } from './utils'
 
 // Render berurutan (hemat memori); cb menerima {front, back} canvas lalu dibuang
 export async function eachCard(students, settings, urls, cb, onProgress, k = 11.81) {

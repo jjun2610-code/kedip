@@ -1,3 +1,4 @@
+import { isNative } from './native'
 export const STATUS = {
   HADIR: { label: 'Hadir', short: 'H', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300', bar: '#22c55e' },
   TERLAMBAT: { label: 'Terlambat', short: 'T', cls: 'bg-amber-100 text-amber-800 border-amber-300', bar: '#f59e0b' },
@@ -59,7 +60,14 @@ export function chunk(arr, size) {
   return out
 }
 
-export function downloadBlob(blob, name) {
+export async function downloadBlob(blob, name) {
+  // Aplikasi Android (WebView) sering tidak mengunduh tautan blob; di sana pakai lembar "Bagikan" agar berkas dapat disimpan/dibuka.
+  try {
+    if (isNative && typeof File !== 'undefined' && navigator.canShare) {
+      const file = new File([blob], name, { type: blob.type || 'application/octet-stream' })
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return }
+    }
+  } catch (e) { if (e?.name === 'AbortError') return }
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = name
