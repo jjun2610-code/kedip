@@ -25,7 +25,7 @@ export default function Layout() {
   const upd = useUpdate()
   const loc = useLocation()
   const items = MENU.filter((m) => m.roles.includes(role) && (!m.perm || role === 'ADMIN' || can(m.perm)))
-  const hasUpdate = upd.apkUpdate || upd.webStale
+  const hasUpdate = (role !== 'SISWA' && upd.apkUpdate) || upd.webStale
   const isStaff = role !== 'SISWA'
   const mobileMain = isStaff ? items.filter((m) => MOBILE_MAIN.includes(m.to)) : items.filter((m) => ['/portal', '/kartu-saya', '/kalender'].includes(m.to))
   const logo = publicUrl(settings?.logo_path)
@@ -52,7 +52,7 @@ export default function Layout() {
       <div className="flex min-w-0 flex-1 flex-col">
         {!online && <div className="no-print flex items-center justify-center gap-2 bg-red-600 px-3 py-2 text-sm font-semibold text-white"><WifiOff size={16} /> Tidak ada koneksi internet. Data tidak dapat disimpan.</div>}
         {upd.webStale && <div className="no-print flex flex-wrap items-center justify-center gap-2 bg-brand-700 px-3 py-2 text-sm text-white"><RefreshCw size={16} /> Versi baru KEDIP tersedia. <button className="rounded-lg bg-white/20 px-3 py-1 font-semibold" onClick={() => location.reload()}>Muat ulang</button></div>}
-        {upd.forced && <div className="no-print bg-red-700 px-3 py-2 text-center text-sm font-semibold text-white">Versi aplikasi terlalu lama. Buka menu Aplikasi HP lalu perbarui aplikasi.</div>}
+        {upd.forced && role !== 'SISWA' && <div className="no-print bg-red-700 px-3 py-2 text-center text-sm font-semibold text-white">Versi aplikasi terlalu lama. Buka menu Aplikasi HP lalu perbarui aplikasi.</div>}
         <header className="no-print flex items-center gap-2 bg-gradient-to-r from-brand-700 to-brand-500 px-4 py-2 md:hidden" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
           <img src={logo || '/icon.svg'} alt="" className="h-8 w-8 rounded-lg bg-white object-contain p-0.5" />
           <div className="text-base font-extrabold text-white">KEDIP</div>

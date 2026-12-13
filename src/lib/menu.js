@@ -15,7 +15,7 @@ export const MENU = [
   { to: '/portal', label: 'Presensi Saya', icon: Home, roles: ['SISWA'] },
   { to: '/kartu-saya', label: 'Kartu Saya', icon: CreditCard, roles: ['SISWA'] },
   { to: '/kalender', label: 'Kalender', icon: CalendarDays, roles: ['ADMIN', 'TU', 'GURU', 'SISWA'] },
-  { to: '/aplikasi', label: 'Aplikasi HP', icon: Smartphone, roles: ['ADMIN', 'TU', 'GURU', 'SISWA'] },
+  { to: '/aplikasi', label: 'Aplikasi HP', icon: Smartphone, roles: ['ADMIN', 'TU', 'GURU'] },
   { to: '/akun', label: 'Akun Saya', icon: UserCircle, roles: ['ADMIN', 'TU', 'GURU', 'SISWA'] },
 ]
 

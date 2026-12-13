@@ -66,7 +66,7 @@ export default function App() {
               <Route path="/portal" element={<Guard roles={['SISWA']}><Portal /></Guard>} />
               <Route path="/kartu-saya" element={<Guard roles={['SISWA']}><KartuSaya /></Guard>} />
               <Route path="/kalender" element={<Kalender />} />
-              <Route path="/aplikasi" element={<AplikasiHP />} />
+              <Route path="/aplikasi" element={<Guard roles={STAFF}><AplikasiHP /></Guard>} />
               <Route path="/akun" element={<Akun />} />
               <Route path="/lainnya" element={<Lainnya />} />
             </Route>
