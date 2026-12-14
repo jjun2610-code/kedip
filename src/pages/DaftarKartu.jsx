@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Nfc, SkipForward, Undo2, CheckCircle2, AlertTriangle, Eraser } from 'lucide-react'
+import { Nfc, SkipForward, Undo2, CheckCircle2, AlertTriangle, Radio, Usb, Square } from 'lucide-react'
 import { supabase, errMsg } from '../lib/supabase'
 import { fetchAll, useClasses } from '../lib/hooks'
 import { cx } from '../lib/utils'
@@ -23,6 +23,12 @@ export default function DaftarKartu() {
   const [msg, setMsg] = useState(null) // { type: 'ok'|'err', text }
   const [history, setHistory] = useState([]) // { id, name, uid, prev }
   const inp = useRef(null)
+  // Sumber kartu: alat USB (mengetik) atau ESP32 (perangkat dikirim lewat server)
+  const [src, setSrc] = useState('USB')
+  const [devs, setDevs] = useState([])
+  const [dev, setDev] = useState('')
+  const [live, setLive] = useState(false)
+  const saveRef = useRef(null), qRef = useRef([]), drainRef = useRef(false), lastAt = useRef(null), liveDev = useRef(null)
 
   const load = useCallback(async () => {
     setError(null)
@@ -33,6 +39,40 @@ export default function DaftarKartu() {
   useEffect(() => { load() }, [load])
   const focus = () => setTimeout(() => inp.current?.focus(), 0)
   useEffect(() => { focus() }, [cls, all])
+
+  useEffect(() => {
+    supabase.rpc('kedip_enroll_devices').then(({ data, error }) => { if (!error) { setDevs(data || []); if (data?.length === 1) setDev(data[0].id) } })
+  }, [])
+  const drain = async () => {
+    if (drainRef.current) return
+    drainRef.current = true
+    while (qRef.current.length) { await saveRef.current(qRef.current.shift()); await new Promise((r) => setTimeout(r, 350)) }
+    drainRef.current = false
+  }
+  // Pantau kartu terakhir dari ESP32 selama sesi aktif
+  useEffect(() => {
+    if (!live || !dev) return
+    let stop = false
+    const tick = async () => {
+      const { data, error } = await supabase.rpc('kedip_enroll_poll', { p_device: dev })
+      if (stop) return
+      if (error) return setMsg({ type: 'err', text: 'Gagal memantau perangkat: ' + errMsg(error) })
+      if (!data?.active) { setLive(false); setMsg({ type: 'err', text: 'Sesi pendaftaran berakhir. Tekan "Mulai" lagi.' }); return }
+      if (data.at && data.at !== lastAt.current) { lastAt.current = data.at; qRef.current.push(data.uid); drain() }
+    }
+    const t = setInterval(tick, 1500); tick()
+    return () => { stop = true; clearInterval(t) }
+  }, [live, dev])
+  const startLive = async () => {
+    const { error } = await supabase.rpc('kedip_enroll_start', { p_device: dev })
+    if (error) return setMsg({ type: 'err', text: errMsg(error) })
+    lastAt.current = null; qRef.current = []; liveDev.current = dev; setLive(true); setMsg({ type: 'ok', text: 'Siap. Tempelkan kartu pada alat ESP32.' })
+  }
+  const stopLive = useCallback(async () => {
+    setLive(false); const d = liveDev.current; liveDev.current = null
+    if (d) await supabase.rpc('kedip_enroll_stop', { p_device: d })
+  }, [])
+  useEffect(() => () => { const d = liveDev.current; if (d) supabase.rpc('kedip_enroll_stop', { p_device: d }) }, [])
 
   const rows = useMemo(() => (all || []).filter((s) => s.class_id === cls).sort(byName), [all, cls])
   const queue = useMemo(() => rows.filter((s) => withCard || !s.rfid_uid), [rows, withCard])
@@ -65,6 +105,7 @@ export default function DaftarKartu() {
     setBusy(false); setUid(''); focus()
   }
 
+  saveRef.current = save
   const undo = async () => {
     const h = history[0]; if (!h || busy) return
     setBusy(true)
@@ -90,6 +131,27 @@ export default function DaftarKartu() {
             {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </Field>
+        <div className="mt-3 flex gap-2">
+          <button type="button" className={src === 'USB' ? 'btn-primary flex-1' : 'btn-secondary flex-1'} onClick={() => { if (live) stopLive(); setSrc('USB'); focus() }}><Usb size={18} /> Alat USB</button>
+          <button type="button" className={src === 'ESP32' ? 'btn-primary flex-1' : 'btn-secondary flex-1'} onClick={() => setSrc('ESP32')}><Radio size={18} /> ESP32</button>
+        </div>
+        {src === 'ESP32' && (
+          <div className="mt-2 rounded-xl bg-slate-50 p-3 text-sm">
+            {devs.length === 0 ? <p className="text-slate-600">Belum ada perangkat ESP32. Admin dapat membuatnya di Pengaturan → Perangkat RFID.</p> : <>
+              <Field label="Perangkat ESP32">
+                <select className="input" value={dev} disabled={live} onChange={(e) => setDev(e.target.value)}>
+                  <option value="">— Pilih perangkat —</option>
+                  {devs.map((d) => <option key={d.id} value={d.id}>{d.name}{d.last_seen ? ` (terakhir aktif ${new Date(d.last_seen).toLocaleString('id-ID')})` : ' (belum pernah aktif)'}</option>)}
+                </select>
+              </Field>
+              <p className="mt-1 text-xs text-amber-700">Selama mode ini, perangkat yang dipilih TIDAK mencatat presensi (hanya mendaftarkan kartu). Sesi berhenti otomatis 10 menit setelah halaman ini ditutup.</p>
+              <div className="mt-2">{live
+                ? <button type="button" className="btn-secondary" onClick={stopLive}><Square size={16} /> Hentikan mode pendaftaran</button>
+                : <button type="button" className="btn-primary" disabled={!dev || !cls} onClick={startLive}><Radio size={18} /> Mulai mode pendaftaran</button>}
+                {live && <span className="ml-2 text-green-700">● Menunggu kartu dari ESP32</span>}</div>
+            </>}
+          </div>
+        )}
         {cls && <>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
             <span>Sudah berkartu: <b className="text-green-700">{done}</b> / {rows.length}</span>
@@ -100,15 +162,17 @@ export default function DaftarKartu() {
 
       {cls && !queue.length && <div className="card text-center text-sm text-green-700"><CheckCircle2 className="mx-auto mb-1" /> Semua siswa di kelas ini sudah memiliki kartu.</div>}
 
+      {cls && !cur && msg && <div className={cx('mb-3 flex items-start gap-2 rounded-xl p-2 text-sm', msg.type === 'ok' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700')} role="status">{msg.type === 'ok' ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}<span>{msg.text}</span></div>}
+
       {cls && cur && (
         <div className="card mb-3 border-2 border-brand-600">
           <div className="text-xs font-semibold uppercase text-slate-500">Siswa saat ini</div>
           <div className="text-xl font-bold text-slate-900" data-testid="siswa-kini">{cur.full_name}</div>
           <div className="text-sm text-slate-500">NISN {cur.nisn || '-'}{cur.rfid_uid ? ` · kartu lama ${cur.rfid_uid}` : ''}</div>
-          <form className="mt-3" onSubmit={(e) => { e.preventDefault(); save(uid) }}>
+          {src === 'USB' && <form className="mt-3" onSubmit={(e) => { e.preventDefault(); save(uid) }}>
             <label className="mb-1 flex items-center gap-1 text-sm font-medium text-slate-700"><Nfc size={18} /> Tempelkan kartu pada alat (kursor harus di kolom ini)</label>
             <input ref={inp} className="input font-mono text-lg" value={uid} onChange={(e) => setUid(e.target.value.toUpperCase())} placeholder="Menunggu kartu..." autoComplete="off" autoCapitalize="characters" inputMode="text" disabled={busy} data-testid="uid" onBlur={() => !busy && setTimeout(() => document.activeElement === document.body && inp.current?.focus(), 200)} />
-          </form>
+          </form>}
           {msg && <div className={cx('mt-2 flex items-start gap-2 rounded-xl p-2 text-sm', msg.type === 'ok' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700')} role="status">{msg.type === 'ok' ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}<span>{msg.text}</span></div>}
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className="btn-secondary" onClick={skip} disabled={queue.length < 2}><SkipForward size={18} /> Lewati</button>
