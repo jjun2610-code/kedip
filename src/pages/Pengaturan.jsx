@@ -94,18 +94,60 @@ function Libur() {
   )
 }
 
-function WA() {
+function GatewayCred() {
+  const toast = useToast()
+  const [info, setInfo] = useState(null); const [url, setUrl] = useState(''); const [token, setToken] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState(null)
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.rpc('kedip_wa_gateway_get')
+    if (error) return setErr(errMsg(error))
+    setInfo(data); setUrl(data.url || ''); setToken('')
+  }, [])
+  useEffect(() => { load() }, [load])
+  const save = async () => {
+    setBusy(true)
+    const { error } = await supabase.rpc('kedip_wa_gateway_set', { p_url: url, p_token: token, p_clear: false })
+    setBusy(false)
+    if (error) return toast.error(errMsg(error))
+    toast.ok('Kredensial gateway disimpan'); load()
+  }
+  const clear = async () => {
+    if (!window.confirm('Hapus URL dan token gateway dari aplikasi?')) return
+    const { error } = await supabase.rpc('kedip_wa_gateway_set', { p_url: '', p_token: '', p_clear: true })
+    if (error) return toast.error(errMsg(error)); toast.ok('Kredensial dihapus'); load()
+  }
+  if (err) return <ErrorBox error={err} />
+  if (!info) return <Loading />
   return (
+    <div className="card mt-3">
+      <h2 className="mb-1 font-bold">Kredensial Gateway WhatsApp</h2>
+      <p className="mb-3 text-sm text-slate-600">Tempel URL API dan token dari penyedia gateway di sini. Admin tidak perlu membuka database atau dashboard Supabase. Token disimpan di server, hanya dibaca fungsi pengirim, dan <b>tidak pernah ditampilkan kembali</b>.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="URL API gateway" hint="Harus diawali https://"><input className="input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.penyedia.com/send" autoComplete="off" autoCapitalize="none" /></Field>
+        <Field label="Token / API key" hint={info.token_set ? `Tersimpan (${info.token_hint || '••••'}). Kosongkan untuk tetap memakai token lama.` : 'Belum diisi'}><input className="input font-mono" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={info.token_set ? 'Token tersimpan' : 'Tempel token di sini'} autoComplete="new-password" /></Field>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button className="btn-primary" onClick={save} disabled={busy || !url.trim() || (!token.trim() && !info.token_set)}>{busy ? <Spinner /> : null} Simpan kredensial</button>
+        {info.token_set && <button className="btn-secondary" onClick={clear}><Trash2 size={16} /> Hapus</button>}
+        <span className={cx('text-sm', info.token_set && info.url ? 'text-green-700' : 'text-slate-500')}>{info.token_set && info.url ? '● Kredensial terisi' : '○ Belum lengkap'}</span>
+      </div>
+      <p className="mt-2 text-xs text-slate-500">Pengiriman otomatis baru berjalan bila Mode = GATEWAY dan kotak "Setujui pengiriman via Gateway" dicentang dan disimpan. Layanan gateway umumnya berbayar; itu keputusan sekolah.</p>
+    </div>
+  )
+}
+
+function WA() {
+  return (<>
     <SettingsForm keys={['wa_mode', 'wa_gateway_enabled', 'wa_template', 'wa_help']}>
       {(f, set) => <>
         <Field label="Mode notifikasi"><select className="input" value={f.wa_mode} onChange={(e) => set('wa_mode', e.target.value)}><option value="LINK">LINK - buka WhatsApp, kirim manual</option><option value="GATEWAY">GATEWAY - API pihak ketiga</option></select></Field>
         <Field label="Nomor WhatsApp bantuan" hint="Tampil di halaman login"><input className="input" value={f.wa_help} onChange={(e) => set('wa_help', e.target.value)} inputMode="tel" /></Field>
         <div className="sm:col-span-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={f.wa_gateway_enabled} onChange={(e) => set('wa_gateway_enabled', e.target.checked)} />
-          <span><b>Setujui pengiriman via Gateway.</b> Layanan gateway pihak ketiga umumnya berbayar dan memerlukan <code>WA_GATEWAY_URL</code> serta <code>WA_GATEWAY_TOKEN</code> yang diisi pemilik akun di Supabase (Edge Function Secrets). Tidak aktif sebelum Anda menyetujui dan mengisi kredensial.</span></label></div>
+          <span><b>Setujui pengiriman via Gateway.</b> Layanan gateway pihak ketiga umumnya berbayar. Isi URL dan token pada kartu "Kredensial Gateway WhatsApp" di bawah. Tidak aktif sebelum Anda menyetujui dan mengisi kredensial.</span></label></div>
         <div className="sm:col-span-2"><Field label="Templat pesan" hint="Variabel: {nama} {kelas} {tanggal} {status} {jam} {sekolah}"><textarea rows={3} className="input" value={f.wa_template} onChange={(e) => set('wa_template', e.target.value)} /></Field></div>
       </>}
     </SettingsForm>
-  )
+    <GatewayCred />
+  </>)
 }
 
 function Rfid() {

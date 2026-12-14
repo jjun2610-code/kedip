@@ -1,4 +1,4 @@
-// Mode GATEWAY WhatsApp. Aktif hanya jika Admin menyalakan wa_gateway_enabled dan secret WA_GATEWAY_URL/WA_GATEWAY_TOKEN diisi.
+// Mode GATEWAY WhatsApp. Aktif hanya jika Admin menyalakan wa_gateway_enabled dan URL/token gateway diisi di aplikasi (Pengaturan → WhatsApp).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = {
@@ -22,8 +22,11 @@ Deno.serve(async (req) => {
 
     const { data: st } = await admin.from("kedip_settings").select("wa_mode, wa_gateway_enabled").eq("id", 1).single();
     if (st?.wa_mode !== "GATEWAY" || !st.wa_gateway_enabled) return json({ error: "Mode Gateway belum diaktifkan Admin" }, 409);
-    const gw = Deno.env.get("WA_GATEWAY_URL"), tk = Deno.env.get("WA_GATEWAY_TOKEN");
-    if (!gw || !tk) return json({ error: "Kredensial gateway belum diatur di server" }, 409);
+    // Kredensial diisi Admin lewat aplikasi (tabel kedip_secrets, hanya terbaca service_role); secret Edge Function = cadangan
+    const { data: sec } = await admin.from("kedip_secrets").select("key, value").in("key", ["WA_GATEWAY_URL", "WA_GATEWAY_TOKEN"]);
+    const sv = (k: string) => sec?.find((r) => r.key === k)?.value;
+    const gw = sv("WA_GATEWAY_URL") || Deno.env.get("WA_GATEWAY_URL"), tk = sv("WA_GATEWAY_TOKEN") || Deno.env.get("WA_GATEWAY_TOKEN");
+    if (!gw || !tk) return json({ error: "Kredensial gateway belum diisi. Admin: Pengaturan → WhatsApp." }, 409);
 
     const { student_id, att_date, message } = await req.json();
     // RLS pengguna menentukan apakah siswa ini boleh diakses (guru hanya kelasnya)
