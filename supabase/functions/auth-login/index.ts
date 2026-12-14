@@ -1,13 +1,12 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { clientIp, derivePw, gateBegin, gateOk, getPepper, ipHash, isPeppered, markPeppered, waitText } from "./pwguard.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
-const MAX_FAILS = 5;
-const LOCK_MIN = 15;
+const json = (b: unknown, s = 200, h: Record<string, string> = {}) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, ...h, "Content-Type": "application/json" } });
 const BAD = "Username atau password salah.";
 
 Deno.serve(async (req) => {
@@ -19,39 +18,47 @@ Deno.serve(async (req) => {
     if (!username || username.length > 60 || typeof password !== "string" || !password || password.length > 200) return json({ error: BAD }, 400);
     const url = Deno.env.get("SUPABASE_URL")!;
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    const pepper = await getPepper(admin);
 
-    const { data: att } = await admin.from("kedip_login_attempts").select("*").eq("username", username).maybeSingle();
-    const now = Date.now();
-    if (att?.locked_until && new Date(att.locked_until).getTime() > now) {
-      const mins = Math.ceil((new Date(att.locked_until).getTime() - now) / 60000);
-      return json({ error: `Terlalu banyak percobaan gagal. Coba lagi dalam ${mins} menit atau minta Admin mereset akun.`, locked: true }, 429);
+    // 1) Pembatas laju: per (akun+IP), per IP, dan perlambatan per akun. Dicatat SEBELUM sandi diperiksa.
+    const ipH = await ipHash(pepper, clientIp(req));
+    const gate = await gateBegin(admin, username, ipH);
+    if (!gate.ok) {
+      const s = gate.retry_after ?? 60;
+      return json({ error: `Terlalu banyak percobaan login. Coba lagi dalam ${waitText(s)}.`, locked: true, retry_after: s }, 429, { "Retry-After": String(s) });
     }
 
+    // 2) Verifikasi sandi. Akun berpepper: hanya sandi terderivasi. Akun lama: sandi mentah, lalu dimigrasi.
     const anon = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false } });
-    const email = username.includes("@") ? username : `${username}@kedip.local`;
-    const { data, error } = await anon.auth.signInWithPassword({ email, password });
-    if (error || !data.session) {
-      const fails = (att && att.locked_until && new Date(att.locked_until).getTime() <= now ? 0 : att?.fails ?? 0) + 1;
-      const lock = fails >= MAX_FAILS;
-      await admin.from("kedip_login_attempts").upsert({
-        username, fails: lock ? 0 : fails, last_fail: new Date().toISOString(),
-        locked_until: lock ? new Date(now + LOCK_MIN * 60000).toISOString() : null,
-      });
-      if (lock) return json({ error: `Terlalu banyak percobaan gagal. Akun dikunci ${LOCK_MIN} menit.`, locked: true }, 429);
-      return json({ error: BAD, remaining: MAX_FAILS - fails }, 401);
+    const { data: prof } = await admin.from("kedip_profiles").select("id, active, must_change_password").eq("username", username).maybeSingle();
+    const email = `${username}@kedip.local`;
+    const peppered = await isPeppered(admin, prof?.id ?? null);
+    const derived = await derivePw(pepper, password);
+    let { data, error } = await anon.auth.signInWithPassword({ email, password: peppered ? derived : password });
+    if (!error && data?.session && !peppered) {
+      // migrasi mulus: ganti sandi tersimpan ke bentuk berpepper, lalu login ulang untuk sesi yang pasti valid
+      const mig = await admin.auth.admin.updateUserById(data.user.id, { password: derived });
+      if (!mig.error) {
+        await markPeppered(admin, data.user.id);
+        const again = await anon.auth.signInWithPassword({ email, password: derived });
+        if (!again.error && again.data?.session) { data = again.data; error = null; }
+      }
+    }
+    if (error || !data?.session) {
+      return json({ error: BAD, remaining: gate.remaining ?? 0 }, 401);
     }
 
-    const { data: p } = await admin.from("kedip_profiles").select("active, must_change_password").eq("id", data.user.id).maybeSingle();
-    if (!p || !p.active) {
+    if (!prof || !prof.active) {
       await admin.auth.admin.signOut(data.session.access_token).catch(() => {});
       return json({ error: "Akun tidak aktif atau belum terdaftar di KEDIP. Hubungi Admin." }, 403);
     }
-    await admin.from("kedip_login_attempts").delete().eq("username", username);
+    await gateOk(admin, username, ipH);
     return json({
-      ok: true, must_change_password: p.must_change_password,
+      ok: true, must_change_password: prof.must_change_password,
       session: { access_token: data.session.access_token, refresh_token: data.session.refresh_token },
     });
   } catch (e) {
+    console.error("auth-login", e instanceof Error ? e.message.slice(0, 120) : "error");
     return json({ error: "Gagal memproses login" }, 500);
   }
 });

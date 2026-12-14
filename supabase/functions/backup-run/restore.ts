@@ -37,7 +37,10 @@ export async function restoreFlow(p: RPorts, req: RestoreReq, userId: string): P
 
   // apply
   if (req.confirm !== CONFIRM) return { ok: false, status: 400, error: `Ketik ${CONFIRM} untuk mengonfirmasi` };
-  if (typeof req.password !== "string" || !req.password || !(await p.checkPassword(req.password))) {
+  let pwOk = false;
+  try { pwOk = typeof req.password === "string" && !!req.password && await p.checkPassword(req.password); }
+  catch (e) { return { ok: false, status: 429, error: String((e as Error).message).slice(0, 200) }; } // dibatasi pembatas login
+  if (!pwOk) {
     await p.log("RESTORE_DENIED", { backup_id: id, reason: "password" }).catch(() => {});
     return { ok: false, status: 403, error: "Kata sandi salah" };
   }

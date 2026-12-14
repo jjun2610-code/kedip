@@ -26,8 +26,27 @@ DB 500 MB, storage 1 GB, egress 5 GB/bulan, 500 rb pemanggilan Edge Function. Ti
 POST `https://hpdbzayvfccuqmolpwxu.supabase.co/functions/v1/rfid-scan`, header `x-device-key: <kunci perangkat dari menu>`, body `{"uid":"AABBCCDD"}`. Jika jaringan gagal, tampilkan kegagalan di perangkat (jangan anggap tersimpan).
 
 ## WhatsApp
-Mode LINK aktif secara bawaan. Mode GATEWAY hanya jalan bila Admin mengaktifkannya dan secret `WA_GATEWAY_URL`/`WA_GATEWAY_TOKEN` diisi.
+Mode LINK aktif secara bawaan. Mode GATEWAY hanya jalan bila Admin mengaktifkannya. URL dan token gateway diisi di aplikasi (Pengaturan > WhatsApp), disimpan di tabel `kedip_secrets` yang hanya bisa dibaca server.
 
+
+## Keamanan login dan pemulihan akun (H1)
+Login memakai Edge Function `auth-login`. Sandi di Supabase Auth disimpan berlapis kunci rahasia server (pepper, `AUTH_PEPPER` di `kedip_secrets`), sehingga tebakan lewat endpoint Auth langsung (`/auth/v1/token`) tidak pernah cocok untuk akun yang sudah dimigrasi. Akun lama dimigrasi otomatis pada login berhasil berikutnya.
+
+Pembatas percobaan (per akun + IP, bukan per akun saja, supaya penyerang tidak bisa mengunci Admin):
+- 5 percobaan salah per akun dari satu IP dalam 15 menit, lalu ditolak (429).
+- 100 percobaan per IP dalam 15 menit.
+- 30+ percobaan pada satu akun dari banyak IP dalam 60 menit: jeda 60 detik per percobaan (bukan kunci).
+- Berlaku juga di ganti password dan konfirmasi password Pulihkan Backup.
+- Semua pembatasan kedaluwarsa sendiri; tidak ada status "terkunci permanen".
+
+Pemulihan bila akun terkunci:
+1. Tunggu paling lama 15 menit, atau
+2. Admin lain: Pengguna > Reset password (sekaligus membuka kunci), atau aksi `unlock` pada `admin-users`.
+3. Darurat untuk pemilik (SQL Editor Supabase): `delete from kedip_login_events where uname='admin';`
+4. Bila password diatur langsung di dashboard Supabase (bentuk mentah), jalankan juga `delete from kedip_auth_pw where user_id=(select id from kedip_profiles where username='admin');` agar login berikutnya menerima password itu lalu memigrasikannya.
+5. JANGAN hapus baris `AUTH_PEPPER` di `kedip_secrets`. Bila hilang, semua akun harus di-reset password-nya.
+
+Disarankan: matikan "Allow new users to sign up" di Supabase (Authentication > Sign In / Providers).
 
 ## Login siswa (NISN)
 - Username dan password awal = NISN (harus 10 digit). Akun dibuat otomatis ketika Admin menambah atau mengimpor siswa, atau lewat Data Guru & Akun > tab Siswa > "Buat akun".

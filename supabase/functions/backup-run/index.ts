@@ -1,6 +1,7 @@
 // backup-run: backup database KEDIP ke Google Drive (privat) + verifikasi + rotasi.
 // Pemicu: Admin (JWT) = MANUAL, atau penjadwal database (pg_cron) dengan token sekali pakai x-backup-token = OTOMATIS.
 // Token dibuat oleh database (tabel kedip_backup_triggers, tidak bisa ditulis klien), berlaku 5 menit, dihapus saat dipakai.
+import { clientIp, derivePw, gateBegin, gateOk, getPepper, ipHash, isPeppered, waitText } from "./pwguard.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Drive } from "./drive.ts";
 import { runBackup, type BPorts, type BackupRow, type Kind } from "./backup.ts";
@@ -94,9 +95,18 @@ Deno.serve(async (req) => {
         },
         async checkPassword(pw) {
           if (!adminEmail) return false;
+          // Pembatas yang sama dengan login (kunci: username admin + IP) agar kata sandi tidak bisa ditebak lewat jalur restore
+          const pepper = await getPepper(db);
+          const uname = adminEmail.replace(/@kedip\.local$/, "");
+          const ipH = await ipHash(pepper, clientIp(req));
+          const gate = await gateBegin(db, uname, ipH);
+          if (!gate.ok) throw new Error(`Terlalu banyak percobaan. Coba lagi dalam ${waitText(gate.retry_after ?? 60)}.`);
           const anon = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
-          const { data, error } = await anon.auth.signInWithPassword({ email: adminEmail, password: pw });
-          return !error && data?.user?.id === userId;
+          const peppered = await isPeppered(db, userId);
+          const { data, error } = await anon.auth.signInWithPassword({ email: adminEmail, password: peppered ? await derivePw(pepper, pw) : pw });
+          const ok = !error && data?.user?.id === userId;
+          if (ok) await gateOk(db, uname, ipH);
+          return ok;
         },
         async restoreRpc(snapshot, apply) {
           const { data, error } = await db.rpc("kedip_restore", { p_snapshot: snapshot, p_apply: apply });

@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { derivePw, gateReset, getPepper, markPeppered } from "./pwguard.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -23,6 +24,7 @@ Deno.serve(async (req) => {
     if (!me || !me.active || me.role !== "ADMIN") return json({ error: "Hanya Admin" }, 403);
 
     const body = await req.json();
+    const pepper = await getPepper(admin);
     const email = (name: string) => `${name}@kedip.local`;
 
     if (body.action === "create") {
@@ -35,8 +37,9 @@ Deno.serve(async (req) => {
       const full_name = String(body.full_name ?? "").trim();
       if (full_name.length < 2) return json({ error: "Nama wajib diisi" }, 400);
       const permissions = (Array.isArray(body.permissions) ? body.permissions : []).filter((p: string) => PERMS.includes(p));
-      const { data: cu, error: ce } = await admin.auth.admin.createUser({ email: email(username), password, email_confirm: true });
+      const { data: cu, error: ce } = await admin.auth.admin.createUser({ email: email(username), password: await derivePw(pepper, password), email_confirm: true });
       if (ce || !cu.user) return json({ error: ce?.message ?? "Gagal membuat akun" }, 400);
+      await markPeppered(admin, cu.user.id);
       const { error: pe } = await admin.from("kedip_profiles").insert({
         id: cu.user.id, username, full_name, role, nip: body.nip || null, phone: body.phone || null,
         permissions: role === "TU" ? permissions : [], student_id: role === "SISWA" ? body.student_id || null : null, must_change_password: role === "SISWA",
@@ -48,12 +51,13 @@ Deno.serve(async (req) => {
     if (body.action === "reset_password") {
       const password = String(body.password ?? "");
       if (password.length < 8) return json({ error: "Password minimal 8 karakter" }, 400);
-      const { error } = await admin.auth.admin.updateUserById(body.id, { password });
+      const { error } = await admin.auth.admin.updateUserById(body.id, { password: await derivePw(pepper, password) });
       if (error) return json({ error: error.message }, 400);
+      await markPeppered(admin, body.id);
       await admin.auth.admin.signOut(body.id, "global").catch(() => {});
       const { data: tp } = await admin.from("kedip_profiles").select("username, role").eq("id", body.id).maybeSingle();
       if (tp) {
-        await admin.from("kedip_login_attempts").delete().eq("username", tp.username);
+        await gateReset(admin, tp.username);
         if (tp.role === "SISWA") await admin.from("kedip_profiles").update({ must_change_password: true }).eq("id", body.id);
       }
       return json({ ok: true });
@@ -85,8 +89,9 @@ Deno.serve(async (req) => {
         if (have.has(s.id)) continue;
         if (!s.nisn || !/^[0-9]{10}$/.test(s.nisn)) { skipped.push(`${s.full_name} (NISN harus 10 digit)`); continue; }
         const username = s.nisn;
-        const { data: cu, error: ce } = await admin.auth.admin.createUser({ email: email(username), password: s.nisn, email_confirm: true });
+        const { data: cu, error: ce } = await admin.auth.admin.createUser({ email: email(username), password: await derivePw(pepper, s.nisn), email_confirm: true });
         if (ce || !cu.user) { skipped.push(`${s.full_name} (${ce?.message})`); continue; }
+        await markPeppered(admin, cu.user.id);
         const { error: pe } = await admin.from("kedip_profiles").insert({ id: cu.user.id, username, full_name: s.full_name, role: "SISWA", student_id: s.id, must_change_password: true });
         if (pe) { await admin.auth.admin.deleteUser(cu.user.id); skipped.push(`${s.full_name} (${pe.message})`); continue; }
         created++;
@@ -99,11 +104,20 @@ Deno.serve(async (req) => {
       if (!p || p.role !== "SISWA" || !p.student_id) return json({ error: "Bukan akun siswa" }, 400);
       const { data: s } = await admin.from("kedip_students").select("nisn").eq("id", p.student_id).maybeSingle();
       if (!s?.nisn || !/^[0-9]{10}$/.test(s.nisn)) return json({ error: "NISN siswa tidak valid" }, 400);
-      const { error } = await admin.auth.admin.updateUserById(p.id, { password: s.nisn });
+      const { error } = await admin.auth.admin.updateUserById(p.id, { password: await derivePw(pepper, s.nisn) });
       if (error) return json({ error: error.message }, 400);
+      await markPeppered(admin, p.id);
       await admin.from("kedip_profiles").update({ must_change_password: true }).eq("id", p.id);
-      await admin.from("kedip_login_attempts").delete().eq("username", s.nisn);
+      await gateReset(admin, s.nisn);
       await admin.auth.admin.signOut(p.id, "global").catch(() => {});
+      return json({ ok: true });
+    }
+
+    if (body.action === "unlock") {
+      // Pemulihan: hapus pembatasan login satu akun tanpa mengubah sandinya
+      const uname = String(body.username ?? "").toLowerCase().trim();
+      if (!USERNAME.test(uname)) return json({ error: "Username tidak valid" }, 400);
+      await gateReset(admin, uname);
       return json({ ok: true });
     }
 
