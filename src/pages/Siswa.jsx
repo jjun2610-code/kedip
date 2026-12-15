@@ -4,6 +4,7 @@ import QRCode from 'qrcode'
 import { Plus, Search, Upload, Download, FileSpreadsheet, QrCode, CreditCard, Pencil, Trash2, Power, Camera, Radio, Printer } from 'lucide-react'
 import { supabase, errMsg, callFunction, driveUpload, driveDelete } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { qrLink } from '../lib/qr'
 import { useClasses, fetchAll } from '../lib/hooks'
 import { compressImage, normalizeWa, chunk } from '../lib/utils'
 import { readSheet, mapStudentRows, writeXlsx, downloadStudentTemplate, downloadStudentTemplateCsv, parseTanggal } from '../lib/excel'
@@ -85,12 +86,35 @@ function StudentForm({ student, classes, onClose, onSaved }) {
   )
 }
 
-function QrModal({ s, onClose }) {
+function QrModal({ s, onClose, onChanged }) {
+  const toast = useToast()
+  const { role } = useAuth()
   const [src, setSrc] = useState('')
-  useEffect(() => { QRCode.toDataURL('KEDIP:' + s.qr_id, { width: 320, margin: 2 }).then(setSrc) }, [s])
+  const [enabled, setEnabled] = useState(s.qr_login_enabled !== false)
+  const [busy, setBusy] = useState(false)
+  const [ask, setAsk] = useState(false)
+  useEffect(() => { QRCode.toDataURL(qrLink(s.qr_id), { width: 320, margin: 2 }).then(setSrc) }, [s])
+  const toggle = async (v) => {
+    setBusy(true)
+    const { error } = await supabase.from('kedip_students').update({ qr_login_enabled: v }).eq('id', s.id)
+    setBusy(false)
+    if (error) return toast.error(errMsg(error))
+    setEnabled(v); toast.ok(v ? 'Login lewat QR diaktifkan' : 'Login lewat QR dimatikan untuk siswa ini'); onChanged?.()
+  }
+  const regen = async () => {
+    setBusy(true)
+    const { error } = await supabase.rpc('kedip_regenerate_qr', { p_student: s.id })
+    setBusy(false); setAsk(false)
+    if (error) return toast.error(errMsg(error))
+    toast.ok('QR diganti. Kartu lama tidak berlaku lagi; cetak kartu baru.'); onChanged?.(); onClose()
+  }
   return (
     <Modal title="QR Code Siswa" onClose={onClose}>
-      <div className="text-center"><img src={src} alt="QR" className="mx-auto h-64 w-64" /><div className="mt-2 font-bold">{s.full_name}</div><div className="font-mono text-xs text-slate-500">{s.qr_id}</div></div>
+      <div className="text-center"><img src={src} alt="QR" className="mx-auto h-64 w-64" /><div className="mt-2 font-bold">{s.full_name}</div>
+        <div className="text-xs text-slate-500">Dapat dipindai dengan kamera HP apa saja untuk masuk ke dashboard siswa.</div></div>
+      <label className="mt-3 flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" checked={enabled} disabled={busy} onChange={(e) => toggle(e.target.checked)} /> Izinkan login lewat QR untuk siswa ini</label>
+      {role === 'ADMIN' && <button className="btn-secondary mt-2 w-full" disabled={busy} onClick={() => setAsk(true)}>Ganti QR (kartu hilang/bocor)</button>}
+      {ask && <Confirm danger title="Ganti QR siswa" confirmText="Ganti QR" busy={busy} onCancel={() => setAsk(false)} onConfirm={regen} message="QR lama langsung tidak berlaku (presensi dan login), semua sesi siswa ini dikeluarkan, dan kartu harus dicetak ulang." />}
     </Modal>
   )
 }
@@ -235,7 +259,7 @@ export default function Siswa() {
       await writeXlsx(all, [
         { header: 'NISN', value: 'nisn' }, { header: 'Nama Lengkap', value: 'full_name', width: 28 }, { header: 'Jenis Kelamin', value: 'gender' },
         { header: 'Kelas', value: (r) => r.kedip_classes?.name || '' }, { header: 'Status', value: 'status' }, { header: 'UID RFID', value: 'rfid_uid' },
-        { header: 'ID QR', value: 'qr_id', width: 22 }, { header: 'Alamat', value: 'address', width: 30 }, { header: 'WhatsApp Orang Tua', value: 'parent_wa', width: 18 },
+        { header: 'Alamat', value: 'address', width: 30 }, { header: 'WhatsApp Orang Tua', value: 'parent_wa', width: 18 },
       ], `data-siswa-${status.toLowerCase()}.xlsx`, 'Siswa')
     } catch (e) { toast.error(errMsg(e)) }
   }
@@ -274,7 +298,7 @@ export default function Siswa() {
         <Pager page={page} pageSize={PAGE} total={total} onPage={setPage} />
       </div>
       {edit && <StudentForm student={edit.id ? edit : null} classes={classes.filter((c) => c.active)} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}
-      {qr && <QrModal s={qr} onClose={() => setQr(null)} />}
+      {qr && <QrModal s={qr} onClose={() => setQr(null)} onChanged={load} />}
       {imp && <ImportModal onClose={() => setImp(false)} onDone={load} />}
       {del && <Confirm danger title="Hapus siswa" confirmText="Hapus permanen" busy={busy} onCancel={() => setDel(null)} onConfirm={doDelete}
         message={<>Hapus <b>{del.full_name}</b> beserta <b>seluruh riwayat presensinya</b> secara permanen? Tindakan ini tidak dapat dibatalkan. Untuk menyimpan data, gunakan <b>Nonaktifkan</b>.</>} />}

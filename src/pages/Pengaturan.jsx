@@ -69,12 +69,13 @@ function Sekolah() {
 
 function Presensi() {
   return (
-    <SettingsForm keys={['start_time', 'late_tolerance_min', 'attendance_mode', 'school_days', 'timezone']}>
+    <SettingsForm keys={['start_time', 'late_tolerance_min', 'attendance_mode', 'school_days', 'timezone', 'qr_login_enabled']}>
       {(f, set) => <>
         <Field label="Jam masuk"><input type="time" className="input" value={f.start_time.slice(0, 5)} onChange={(e) => set('start_time', e.target.value)} /></Field>
         <Field label="Batas keterlambatan (menit)" hint="Scan setelah jam masuk + batas ini dicatat Terlambat"><input type="number" min={0} max={240} className="input" value={f.late_tolerance_min} onChange={(e) => set('late_tolerance_min', Number(e.target.value))} /></Field>
         <Field label="Mode presensi"><select className="input" value={f.attendance_mode} onChange={(e) => set('attendance_mode', e.target.value)}><option value="QR">QR Code saja</option><option value="RFID">RFID saja</option><option value="GABUNGAN">Gabungan QR + RFID</option></select></Field>
         <Field label="Zona waktu"><select className="input" value={f.timezone} onChange={(e) => set('timezone', e.target.value)}><option value="Asia/Jakarta">WIB (Asia/Jakarta)</option><option value="Asia/Makassar">WITA (Asia/Makassar)</option><option value="Asia/Jayapura">WIT (Asia/Jayapura)</option></select></Field>
+        <label className="flex min-h-[44px] items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={f.qr_login_enabled !== false} onChange={(e) => set('qr_login_enabled', e.target.checked)} /> Izinkan siswa masuk dengan memindai QR kartu (kamera HP). Matikan bila ada kartu yang bocor atau hilang massal.</label>
         <div className="sm:col-span-2"><span className="label">Hari sekolah (akhir pekan = tidak dicentang)</span><div className="flex flex-wrap gap-3">{DAYS.map(([n, l]) => <label key={n} className="flex min-h-[40px] items-center gap-1.5 text-sm"><input type="checkbox" checked={f.school_days.includes(n)} onChange={(e) => set('school_days', e.target.checked ? [...f.school_days, n].sort() : f.school_days.filter((x) => x !== n))} /> {l}</label>)}</div></div>
       </>}
     </SettingsForm>

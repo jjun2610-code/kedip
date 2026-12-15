@@ -39,5 +39,5 @@ test('getPepper: gagal-aman bila pepper tidak ada / terlalu pendek', async () =>
 test('waitText', () => { assert.equal(waitText(45), '45 detik'); assert.equal(waitText(900), '15 menit') })
 test('salinan pwguard.ts di semua fungsi identik', () => {
   const base = readFileSync(new URL('../auth-login/pwguard.ts', import.meta.url), 'utf8')
-  for (const d of ['change-password', 'admin-users', 'backup-run']) assert.equal(readFileSync(new URL(`../${d}/pwguard.ts`, import.meta.url), 'utf8'), base, d)
+  for (const d of ['change-password', 'admin-users', 'backup-run', 'qr-login']) assert.equal(readFileSync(new URL(`../${d}/pwguard.ts`, import.meta.url), 'utf8'), base, d)
 })

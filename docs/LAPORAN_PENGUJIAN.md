@@ -65,3 +65,17 @@ Catatan: data pada uji ini tiruan, jadi uji ini tidak membuktikan pengambilan da
 
 ## Contoh firmware ESP32+RC522
 `firmware/esp32-rc522/` berisi contoh program dan konfigurasi. **Belum dikompilasi dan belum diuji dengan perangkat.** Sertifikat akar harus diisi dan diverifikasi sendiri; contoh ini tidak memakai mode tanpa verifikasi sertifikat.
+
+## H2: login siswa lewat QR (diuji di produksi dengan akun uji sementara, 15 Des 2026)
+| Uji | Hasil |
+|---|---|
+| qr-login dengan tautan `.../q#<id>` | 200 + sesi; `must_change_password` dikembalikan |
+| Kode salah / sampah | 401 dengan pesan seragam |
+| Kode lama setelah Ganti QR | 401; kode baru 200; sesi siswa dicabut |
+| Siswa memanggil `kedip_regenerate_qr` | ditolak 403 (sebelumnya lolos: bug NULL ditemukan dan diperbaiki di migrasi 019b) |
+| Siswa memanggil `kedip_qr_resolve` | ditolak (hanya service_role) |
+| Sakelar per siswa, global, akun nonaktif, siswa nonaktif | ditolak sesuai (diuji di database, dibatalkan) |
+| `kedip__scan_core` menerima `id`, `KEDIP:id`, tautan; menolak URL rusak/terlalu panjang | lulus |
+| Pembatas 30 kegagalan per IP | memblokir; IP lain tidak terpengaruh |
+| Halaman `/q` (mock): kode dibaca dari #, dihapus dari URL, galat ditampilkan | lulus |
+| Tidak diuji: pemindaian kamera sungguhan di HP; pembatas 30 kegagalan lewat HTTP penuh |  |

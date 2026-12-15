@@ -22,6 +22,7 @@ import KartuSaya from './pages/KartuSaya'
 import Kalender from './pages/Kalender'
 import FotoCepat from './pages/FotoCepat'
 import DaftarKartu from './pages/DaftarKartu'
+import QrLogin from './pages/QrLogin'
 
 function Guard({ roles, perm, children }) {
   const { profile, role, can, loading } = useAuth()
@@ -50,6 +51,7 @@ export default function App() {
         <AuthProvider>
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/q" element={<QrLogin />} />
             <Route path="/" element={<Home />} />
             <Route path="/ganti-password" element={<GantiPassword />} />
             <Route element={<Guard><Layout /></Guard>}>

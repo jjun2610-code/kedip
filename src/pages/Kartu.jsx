@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
 import QRCode from 'qrcode'
+import { qrLink } from '../lib/qr'
 import { Printer, FileDown, AlertTriangle } from 'lucide-react'
 import { supabase, studentPhotoSrc, errMsg } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -37,7 +38,7 @@ export default function Kartu() {
       if (ids) q = q.in('id', ids.split(',').slice(0, 100)); else q = q.eq('class_id', kelas)
       const { data, error } = await q
       if (error) { setError(errMsg(error)); setLoading(false); return }
-      const out = await Promise.all(data.map(async (s) => ({ ...s, qr: await QRCode.toDataURL('KEDIP:' + s.qr_id, { width: 300, margin: 1, errorCorrectionLevel: 'M' }), photo: await studentPhotoSrc(s) })))
+      const out = await Promise.all(data.map(async (s) => ({ ...s, qr: await QRCode.toDataURL(qrLink(s.qr_id), { width: 300, margin: 1, errorCorrectionLevel: 'M' }), photo: await studentPhotoSrc(s) })))
       if (alive) { setStudents(out); setLoading(false) }
     })()
     return () => { alive = false }

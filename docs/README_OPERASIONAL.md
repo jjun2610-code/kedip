@@ -50,6 +50,15 @@ Password yang diubah langsung di Auth (mis. PUT /auth/v1/user) menghapus tanda b
 
 Disarankan: matikan "Allow new users to sign up" di Supabase (Authentication > Sign In / Providers).
 
+## Login siswa lewat QR (H2)
+- QR di kartu berisi tautan `https://kedip-sdntb.vercel.app/q#<qr_id>`. Memindai dengan kamera HP apa saja membuka halaman `/q`, yang menukar kode dengan sesi lewat Edge Function `qr-login` lalu masuk ke dashboard siswa itu sendiri. Bagian setelah `#` tidak dikirim ke server web.
+- Tidak ada password atau token di dalam QR. Presensi memakai jalur terpisah (`kedip_scan`); memindai di mesin presensi tidak membuat login dan sebaliknya.
+- `qr_id` tidak berubah. Kartu lama (`KEDIP:<id>`) tetap sah untuk presensi, tetapi tidak bisa dibuka kamera biasa; cetak ulang dari menu Kartu.
+- Siswa yang password-nya masih NISN tetap bisa masuk lewat QR, lalu aplikasi memaksa ganti password (password lama = NISN, tertera di kartu).
+- Pembatas: hanya kegagalan yang dihitung, 30 per IP per 15 menit (429). Tidak ada akun yang bisa dikunci lewat QR.
+- Kontrol: per siswa (Siswa > QR > "Izinkan login lewat QR"), global (Pengaturan > Presensi), dan **Ganti QR** (Admin; kartu lama tidak berlaku dan sesi siswa dicabut). `qr_id` tidak bisa diubah klien dan tidak masuk ekspor Excel maupun log audit.
+- Siapa pun yang memegang atau memotret kartu dapat masuk sebagai siswa itu; bila kartu hilang atau bocor, gunakan Ganti QR.
+
 ## Login siswa (NISN)
 - Username dan password awal = NISN (harus 10 digit). Akun dibuat otomatis ketika Admin menambah atau mengimpor siswa, atau lewat Data Guru & Akun > tab Siswa > "Buat akun".
 - Saat login pertama (dan setelah reset Admin) siswa dipaksa mengganti password di halaman khusus. Selama belum diganti, database menolak semua akses data (peran efektif kosong), bukan sekadar menyembunyikan menu.
