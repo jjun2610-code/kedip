@@ -4,7 +4,7 @@ import JsBarcode from 'jsbarcode'
 
 export const CARD_W = 85.6
 export const CARD_H = 53.98
-export const IKRAR = ['Belajar dengan baik.', 'Menghormati orang tua.', 'Menghormati guru.', 'Rukun sama teman.', 'Mencintai tanah air Indonesia.']
+export const IKRAR = ['Beriman dan bertakwa kepada Tuhan Yang Maha Esa.', 'Menghormati dan mencintai orang tua dan guru.', 'Belajar dengan baik dan sungguh-sungguh.', 'Rukun dengan teman.', 'Mencintai tanah air Indonesia.']
 export const JANJI = 'Kami berjanji untuk melaksanakan ikrar ini dengan sungguh-sungguh dalam kehidupan sehari-hari.'
 
 const C = { navy: '#0a2f6b', navy2: '#0d4aa0', mid: '#1f78d1', sky: '#8ec5f2', gold: '#e0b13a', ink: '#0b1f44' }
@@ -159,13 +159,14 @@ export async function renderBack(a, k = 11.81) {
   ctx.fillStyle = '#fff'; ctx.textAlign = 'left'
   fit(ctx, 'IKRAR PELAJAR INDONESIA', 60, 4.9, 3, '800'); ctx.fillText('IKRAR PELAJAR INDONESIA', 4.2, 6.3)
   font(ctx, 2.55, '600', 'italic'); ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fillText('Kami Pelajar Indonesia, berikrar untuk:', 4.2, 10.2)
-  // lima ikrar
+  // lima ikrar (satu ukuran huruf untuk semua baris: ukuran terkecil yang diperlukan agar semuanya muat)
+  const ikrarSize = Math.min(...IKRAR.map((t) => fit(ctx, t, 71.5, 3.35, 2.2, '700')))
   IKRAR.forEach((t, i) => {
     const cy = 18.6 + i * 5.55
     ctx.fillStyle = C.navy; ctx.beginPath(); ctx.arc(7.6, cy, 2.05, 0, Math.PI * 2); ctx.fill()
     ctx.lineWidth = 0.3; ctx.strokeStyle = C.gold; ctx.stroke()
     ctx.fillStyle = '#fff'; font(ctx, 2.7, '800'); ctx.textAlign = 'center'; ctx.fillText(String(i + 1), 7.6, cy + 0.95); ctx.textAlign = 'left'
-    ctx.fillStyle = C.navy; font(ctx, 3.35, '700'); ctx.fillText(t, 11.6, cy + 1.15)
+    ctx.fillStyle = C.navy; font(ctx, ikrarSize, '700'); ctx.fillText(t, 11.6, cy + 1.15)
   })
   // pita janji
   const gb = ctx.createLinearGradient(0, 0, CARD_W, 0); gb.addColorStop(0, C.navy); gb.addColorStop(1, C.navy2)
