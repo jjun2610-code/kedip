@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { clientIp, derivePw, gateBegin, gateOk, getPepper, ipHash, isPeppered, markPeppered, waitText } from "./pwguard.ts";
+import { clientIp, derivePw, gateBegin, gateOk, getPepper, ipHash, isPeppered, markPeppered, signInPw, waitText } from "./pwguard.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
 
     const anon = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false } });
     const peppered = await isPeppered(admin, u.user.id);
-    const { error: ve } = await anon.auth.signInWithPassword({ email: u.user.email!, password: peppered ? await derivePw(pepper, current_password) : current_password });
+    const { error: ve } = await signInPw(anon, u.user.email!, current_password, pepper, peppered);
     if (ve) return json({ error: "Password saat ini salah." }, 400);
     await gateOk(admin, me.username, ipH);
 

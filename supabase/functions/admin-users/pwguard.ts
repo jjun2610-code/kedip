@@ -40,6 +40,17 @@ export async function markPeppered(db: any, userId: string): Promise<void> {
   if (error) throw new Error("Gagal menandai sandi berpepper");
 }
 
+// Masuk dengan sandi pengguna. Akun berpepper: hanya sandi terderivasi. Akun belum bertanda: sandi mentah dulu, lalu terderivasi
+// (menutup kasus tanda terhapus padahal sandi tersimpan sudah berpepper, mis. hash dihitung ulang oleh Auth).
+export async function signInPw(anon: any, email: string, password: string, pepper: string, peppered: boolean): Promise<{ data: any; error: any; derived: boolean }> {
+  const d = await derivePw(pepper, password);
+  if (peppered) { const r = await anon.auth.signInWithPassword({ email, password: d }); return { ...r, derived: true }; }
+  const r1 = await anon.auth.signInWithPassword({ email, password });
+  if (!r1.error && r1.data?.session) return { ...r1, derived: false };
+  const r2 = await anon.auth.signInWithPassword({ email, password: d });
+  return { ...r2, derived: true };
+}
+
 export interface Gate { ok: boolean; retry_after?: number; remaining?: number; reason?: string }
 export async function gateBegin(db: any, uname: string, ipH: string): Promise<Gate> {
   const { data, error } = await db.rpc("kedip_login_begin", { p_user: uname, p_ip: ipH });

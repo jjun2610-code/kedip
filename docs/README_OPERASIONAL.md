@@ -34,7 +34,7 @@ Login memakai Edge Function `auth-login`. Sandi di Supabase Auth disimpan berlap
 
 Pembatas percobaan (per akun + IP, bukan per akun saja, supaya penyerang tidak bisa mengunci Admin):
 - 5 percobaan salah per akun dari satu IP dalam 15 menit, lalu ditolak (429).
-- 100 percobaan per IP dalam 15 menit.
+- 300 percobaan gagal per IP dalam 15 menit (jaringan sekolah/CGNAT memakai IP bersama; naik dari 100 pada migrasi 018).
 - 30+ percobaan pada satu akun dari banyak IP dalam 60 menit: jeda 60 detik per percobaan (bukan kunci).
 - Berlaku juga di ganti password dan konfirmasi password Pulihkan Backup.
 - Semua pembatasan kedaluwarsa sendiri; tidak ada status "terkunci permanen".
@@ -46,13 +46,15 @@ Pemulihan bila akun terkunci:
 4. Bila password diatur langsung di dashboard Supabase (bentuk mentah), jalankan juga `delete from kedip_auth_pw where user_id=(select id from kedip_profiles where username='admin');` agar login berikutnya menerima password itu lalu memigrasikannya.
 5. JANGAN hapus baris `AUTH_PEPPER` di `kedip_secrets`. Bila hilang, semua akun harus di-reset password-nya.
 
+Password yang diubah langsung di Auth (mis. PUT /auth/v1/user) menghapus tanda berpepper lewat trigger `kedip_auth_pw_clear` (migrasi 018); login berikutnya menerima password itu lalu memigrasikannya lagi, jadi akun tidak terkunci sendiri. Disarankan juga mengaktifkan "Require current password when changing password" di dashboard bila tersedia.
+
 Disarankan: matikan "Allow new users to sign up" di Supabase (Authentication > Sign In / Providers).
 
 ## Login siswa (NISN)
 - Username dan password awal = NISN (harus 10 digit). Akun dibuat otomatis ketika Admin menambah atau mengimpor siswa, atau lewat Data Guru & Akun > tab Siswa > "Buat akun".
 - Saat login pertama (dan setelah reset Admin) siswa dipaksa mengganti password di halaman khusus. Selama belum diganti, database menolak semua akses data (peran efektif kosong), bukan sekadar menyembunyikan menu.
 - Ketentuan password baru: minimal 8 karakter, huruf dan angka, tidak boleh sama/mengandung NISN. Penggantian lewat Edge Function `change-password` (Supabase Auth); tabel siswa tidak menyimpan password.
-- Pembatasan login: 5 kali gagal berturut-turut mengunci username 15 menit (`kedip_login_attempts`, hanya dapat diakses service role). Reset Admin membuka kunci.
+- Pembatasan login: lihat bagian "Keamanan login dan pemulihan akun (H1)". Tabel lama `kedip_login_attempts` tidak dipakai lagi (dibiarkan sementara untuk rollback; boleh dihapus lewat migrasi setelah H1 stabil, sekitar 30 hari).
 - Admin dapat nonaktifkan/aktifkan, reset (kembali ke NISN + wajib ganti), dan hapus akun di Data Guru & Akun.
 - Hak akses siswa: profil, presensi dan rekap sendiri, kalender akademik, kartu sendiri, ganti password.
 

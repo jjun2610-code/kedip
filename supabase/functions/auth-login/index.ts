@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { clientIp, derivePw, gateBegin, gateOk, getPepper, ipHash, isPeppered, markPeppered, waitText } from "./pwguard.ts";
+import { clientIp, derivePw, gateBegin, gateOk, getPepper, ipHash, isPeppered, markPeppered, signInPw, waitText } from "./pwguard.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -34,14 +34,18 @@ Deno.serve(async (req) => {
     const email = `${username}@kedip.local`;
     const peppered = await isPeppered(admin, prof?.id ?? null);
     const derived = await derivePw(pepper, password);
-    let { data, error } = await anon.auth.signInWithPassword({ email, password: peppered ? derived : password });
+    let { data, error, derived: usedDerived } = await signInPw(anon, email, password, pepper, peppered);
     if (!error && data?.session && !peppered) {
-      // migrasi mulus: ganti sandi tersimpan ke bentuk berpepper, lalu login ulang untuk sesi yang pasti valid
-      const mig = await admin.auth.admin.updateUserById(data.user.id, { password: derived });
-      if (!mig.error) {
-        await markPeppered(admin, data.user.id);
-        const again = await anon.auth.signInWithPassword({ email, password: derived });
-        if (!again.error && again.data?.session) { data = again.data; error = null; }
+      if (usedDerived) {
+        await markPeppered(admin, data.user.id); // sandi tersimpan sudah berpepper, hanya tandanya yang hilang
+      } else {
+        // migrasi mulus: ganti sandi tersimpan ke bentuk berpepper, lalu login ulang untuk sesi yang pasti valid
+        const mig = await admin.auth.admin.updateUserById(data.user.id, { password: derived });
+        if (!mig.error) {
+          await markPeppered(admin, data.user.id);
+          const again = await anon.auth.signInWithPassword({ email, password: derived });
+          if (!again.error && again.data?.session) { data = again.data; error = null; }
+        }
       }
     }
     if (error || !data?.session) {

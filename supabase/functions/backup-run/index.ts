@@ -1,7 +1,7 @@
 // backup-run: backup database KEDIP ke Google Drive (privat) + verifikasi + rotasi.
 // Pemicu: Admin (JWT) = MANUAL, atau penjadwal database (pg_cron) dengan token sekali pakai x-backup-token = OTOMATIS.
 // Token dibuat oleh database (tabel kedip_backup_triggers, tidak bisa ditulis klien), berlaku 5 menit, dihapus saat dipakai.
-import { clientIp, derivePw, gateBegin, gateOk, getPepper, ipHash, isPeppered, waitText } from "./pwguard.ts";
+import { clientIp, derivePw, gateBegin, gateOk, getPepper, ipHash, isPeppered, signInPw, waitText } from "./pwguard.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Drive } from "./drive.ts";
 import { runBackup, type BPorts, type BackupRow, type Kind } from "./backup.ts";
@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
           if (!gate.ok) throw new Error(`Terlalu banyak percobaan. Coba lagi dalam ${waitText(gate.retry_after ?? 60)}.`);
           const anon = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
           const peppered = await isPeppered(db, userId);
-          const { data, error } = await anon.auth.signInWithPassword({ email: adminEmail, password: peppered ? await derivePw(pepper, pw) : pw });
+          const { data, error } = await signInPw(anon, adminEmail, pw, pepper, peppered);
           const ok = !error && data?.user?.id === userId;
           if (ok) await gateOk(db, uname, ipH);
           return ok;
