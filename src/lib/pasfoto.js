@@ -47,7 +47,9 @@ export function refineAlpha(alpha, w, h, face /* di koordinat kanvas hasil crop,
     out[i] = Math.round(t * t * (3 - 2 * t) * 255) // smoothstep
   }
   if (face) { // elips pelindung wajah: tidak boleh ada lubang pada wajah akibat kesalahan mask
-    const cx = face.x + face.w / 2, cy = face.y + face.h / 2, rx = face.w * 0.47, ry = face.h * 0.5
+    // Kotak wajah detektor jauh lebih lebar dari wajah sebenarnya (memuat latar di samping kepala), jadi yang dipaksa utuh
+    // hanya INTI wajah (elips kecil); tepi kepala/rambut ditentukan oleh mask agar latar tidak ikut terbawa.
+    const cx = face.x + face.w / 2, cy = face.y + face.h / 2 + face.h * 0.04, rx = face.w * 0.24, ry = face.h * 0.27
     const y0 = Math.max(0, Math.floor(cy - ry)), y1 = Math.min(h - 1, Math.ceil(cy + ry))
     for (let y = y0; y <= y1; y++) {
       const dyy = (y - cy) / ry, span = Math.sqrt(Math.max(0, 1 - dyy * dyy)) * rx

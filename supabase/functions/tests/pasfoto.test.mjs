@@ -29,6 +29,8 @@ test('refineAlpha: wajah dipaksa utuh, latar lemah dibuang, tepi dihaluskan', ()
   for (let i = 0; i < 100; i++) a[50 * w + i] = 128 // satu baris setengah
   const out = refineAlpha(a, w, h, { x: 30, y: 30, w: 40, h: 50 })
   assert.equal(out[0], 0); assert.equal(out[55 * w + 50], 255, 'pusat wajah utuh') // lubang pada wajah tertutup
+  assert.equal(out[31 * w + 31], 0, 'sudut kotak wajah (latar) TIDAK dipaksa ikut')
+  assert.equal(out[55 * w + 31], 0, 'sisi kotak wajah (latar di samping kepala) TIDAK dipaksa ikut')
   assert.ok(out[50 * w + 5] > 100 && out[50 * w + 5] < 160, 'nilai tengah tetap lunak')
   assert.equal(refineAlpha(new Uint8ClampedArray([255, 0, 255, 0]), 2, 2, null).join(), '255,0,255,0')
 })
