@@ -117,3 +117,16 @@ export async function driveUpload(kind, ownerId, blob) {
   return out.file
 }
 export async function driveDelete(fileId) { return callFunction('drive-files', { action: 'delete', file_id: fileId }) }
+
+// Berkas pasfoto tambahan siswa (foto asli & PNG transparan). Terhubung lewat owner_id = ID siswa; RLS membatasi pembacaan.
+export async function studentPhotoExtras(studentId) {
+  const { data } = await supabase.from('kedip_files').select('id, kind').eq('owner_id', studentId).in('kind', ['FOTO_SISWA_ASLI', 'FOTO_SISWA_PNG'])
+  const o = {}
+  for (const r of data || []) o[r.kind] = r.id
+  return o
+}
+export async function downloadDriveFile(fileId, filename) {
+  const url = await driveFileUrl(fileId)
+  if (!url) throw new Error('Berkas tidak dapat diambil')
+  const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove()
+}

@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Camera, Check, SkipForward, RotateCcw, CloudUpload, AlertTriangle, ChevronDown } from 'lucide-react'
+import { Camera, Check, SkipForward, RotateCcw, CloudUpload, AlertTriangle, Image as ImageIcon } from 'lucide-react'
 import { supabase, errMsg, driveUpload } from '../lib/supabase'
 import { fetchAll, useClasses } from '../lib/hooks'
-import { compressImage, cx } from '../lib/utils'
-import { loadBitmap, drawCrop, cropToBlob, CROP_W, CROP_H } from '../lib/imageCrop'
+import { cx } from '../lib/utils'
+import { savePasfoto } from '../lib/pasfoto'
+import PasfotoPanel from '../components/PasfotoPanel'
+import CameraCapture, { nativeCameraPreferred, hasWebcam } from '../components/CameraCapture'
 import { PageTitle, Loading, ErrorBox, Empty, Field, useToast } from '../components/ui'
 
 // Antrean siswa AKTIF yang belum punya foto, urut: tingkat -> nama kelas -> abjad nama.
-// Alur cepat: Ambil foto -> "Simpan & berikutnya" (kamera berikutnya langsung terbuka, unggah berjalan di latar).
+// Alur cepat: Ambil foto -> otomatis: deteksi wajah, crop 3:4, latar merah + PNG transparan -> pratinjau -> "Simpan & berikutnya"
+// (kamera berikutnya langsung terbuka, unggah 3 berkas berjalan di latar). Foto dari galeri juga didukung.
 const byQueue = (a, b) =>
   (a.kedip_classes?.grade ?? 99) - (b.kedip_classes?.grade ?? 99) ||
   String(a.kedip_classes?.name ?? '~').localeCompare(String(b.kedip_classes?.name ?? '~'), 'id') ||
@@ -21,9 +24,11 @@ export default function FotoCepat() {
   const [cls, setCls] = useState('')
   const [skipped, setSkipped] = useState([]) // id yang dilewati (tetap di antrean, di urutan semula)
   const [pos, setPos] = useState(0)
-  const [shot, setShot] = useState(null) // { bmp, zoom, px, py }
+  const [shot, setShot] = useState(null) // { raw: File } foto yang sedang diolah
+  const [pack, setPack] = useState(null) // hasil olah siap simpan { original, red, png, ... }
+  const [cam, setCam] = useState(false) // kamera langsung (laptop/tablet)
   const [jobs, setJobs] = useState([]) // { id, name, status: 'antre'|'unggah'|'ok'|'gagal', error, blob }
-  const camRef = useRef(null), cvs = useRef(null)
+  const camRef = useRef(null), galRef = useRef(null)
   const queueRef = useRef([]), runningRef = useRef(false), jobsRef = useRef([]), blobsRef = useRef(new Map())
   jobsRef.current = jobs
 
@@ -55,44 +60,41 @@ export default function FotoCepat() {
     runningRef.current = true
     while (queueRef.current.length) {
       const id = queueRef.current.shift()
-      const raw = blobsRef.current.get(id) // foto disimpan di ref, bukan state, agar tidak bergantung pada waktu render
-      if (!raw) continue
+      const item = blobsRef.current.get(id) // hasil olah disimpan di ref, bukan state, agar tidak bergantung pada waktu render
+      if (!item) continue
       setJob(id, { status: 'unggah', error: null })
       try {
-        const { blob } = await compressImage(raw)
-        await driveUpload('FOTO_SISWA', id, blob)
+        await savePasfoto(item.studentId, item.pack, driveUpload) // ID siswa terikat di item, bukan dari state layar
         blobsRef.current.delete(id); setJob(id, { status: 'ok' })
       } catch (e) { setJob(id, { status: 'gagal', error: errMsg(e) }) }
     }
     runningRef.current = false
   }, [])
-  const enqueue = (id, name, blob) => {
-    blobsRef.current.set(id, blob)
+  const enqueue = (id, name, pack) => {
+    blobsRef.current.set(id, { studentId: id, pack })
     setJobs((js) => [{ id, name, status: 'antre' }, ...js.filter((j) => j.id !== id)])
     queueRef.current.push(id); setTimeout(pump, 0)
   }
   const retry = (id) => { setJob(id, { status: 'antre', error: null }); queueRef.current.push(id); setTimeout(pump, 0) }
 
-  // Gambar pratinjau potongan
-  useEffect(() => { if (shot && cvs.current) drawCrop(cvs.current, shot.bmp, shot.zoom, shot.px, shot.py) }, [shot])
-
   const onPick = async (file) => {
     if (!file) return
     if (!/^image\//.test(file.type)) return toast.error('Berkas harus berupa gambar.')
-    try { setShot({ bmp: await loadBitmap(file), zoom: 1, px: 0, py: 0 }) }
-    catch { toast.error('Gambar tidak dapat dibaca. Ambil ulang.') }
+    if (file.size > 25 * 1024 * 1024) return toast.error('Foto terlalu besar (maks 25 MB).')
+    setPack(null); setShot({ raw: file })
   }
+  // Ketuk "Ambil foto": HP/tablet layar sentuh memakai kamera bawaan; laptop memakai kamera langsung di peramban.
+  const openCamera = () => { if (nativeCameraPreferred() || !hasWebcam()) camRef.current?.click(); else setCam(true) }
   // Satu ketukan: simpan foto ini di latar, maju ke siswa berikutnya, dan LANGSUNG buka kamera lagi
   // (camRef.current.click() harus dipanggil sinkron di dalam handler ketukan agar tidak diblokir browser).
-  const saveNext = (openCamera) => {
-    if (!shot || !cur) return
-    const s = cur, sh = shot
-    if (openCamera && queue.length > 1) camRef.current?.click()
-    setShot(null); setPos(idx) // siswa ini keluar dari antrean; indeks sama = siswa berikutnya
-    cropToBlob(sh.bmp, sh.zoom, sh.px, sh.py).then((blob) => enqueue(s.id, s.full_name, blob))
-      .catch((e) => toast.error('Gagal memproses foto: ' + errMsg(e)))
+  const saveNext = (openCam) => {
+    if (!shot || !cur || !pack) return
+    const s = cur, pk = pack
+    if (openCam && queue.length > 1) openCamera()
+    setShot(null); setPack(null); setPos(idx) // siswa ini keluar dari antrean; indeks sama = siswa berikutnya
+    enqueue(s.id, s.full_name, pk)
   }
-  const skip = () => { setShot(null); setPos(queue.length > 1 ? (idx + 1) % queue.length : 0) }
+  const skip = () => { setShot(null); setPack(null); setPos(queue.length > 1 ? (idx + 1) % queue.length : 0) }
 
   if (error) return <ErrorBox error={error} />
   if (!list) return <Loading />
@@ -105,6 +107,9 @@ export default function FotoCepat() {
       <PageTitle title="Foto Cepat" subtitle="Siswa yang belum punya foto, urut kelas lalu abjad. Satu ketukan per siswa." />
       <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" data-testid="kamera-cepat"
         onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = '' }} />
+      <input ref={galRef} type="file" accept="image/*" className="hidden" data-testid="galeri-cepat"
+        onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = '' }} />
+      {cam && <CameraCapture onCapture={(f) => { setCam(false); onPick(f) }} onClose={() => setCam(false)} onError={() => { setCam(false); toast.error('Kamera tidak dapat dibuka. Pilih foto dari galeri atau izinkan akses kamera.'); camRef.current?.click() }} />}
 
       <div className="card mb-3">
         <Field label="Kelas">
@@ -133,25 +138,17 @@ export default function FotoCepat() {
 
           {shot ? (
             <div className="space-y-3">
-              <canvas ref={cvs} className="mx-auto block max-w-full rounded-xl border border-brand-200 bg-white" style={{ width: CROP_W, height: 'auto', aspectRatio: `${CROP_W}/${CROP_H}` }} />
-              <details className="rounded-xl border border-brand-100 px-3 py-2 text-sm">
-                <summary className="flex cursor-pointer items-center gap-1 font-semibold text-brand-800"><ChevronDown size={16} /> Sesuaikan potongan</summary>
-                <label className="mt-2 block text-xs font-semibold text-slate-600">Perbesar
-                  <input type="range" min="1" max="3" step="0.05" value={shot.zoom} className="w-full" onChange={(e) => setShot({ ...shot, zoom: +e.target.value })} /></label>
-                <label className="block text-xs font-semibold text-slate-600">Geser kiri-kanan
-                  <input type="range" min="-1" max="1" step="0.02" value={shot.px} className="w-full" onChange={(e) => setShot({ ...shot, px: +e.target.value })} /></label>
-                <label className="block text-xs font-semibold text-slate-600">Geser atas-bawah
-                  <input type="range" min="-1" max="1" step="0.02" value={shot.py} className="w-full" onChange={(e) => setShot({ ...shot, py: +e.target.value })} /></label>
-              </details>
+              <PasfotoPanel raw={shot.raw} onResult={setPack} />
               <div className="flex flex-wrap gap-2">
-                <button className="btn-primary flex-1" onClick={() => saveNext(true)}><Check size={18} /> {queue.length > 1 ? 'Simpan & foto berikutnya' : 'Simpan'}</button>
-                <button className="btn-secondary" onClick={() => saveNext(false)}>Simpan saja</button>
-                <button className="btn-secondary" onClick={() => { setShot(null); camRef.current?.click() }}><RotateCcw size={18} /> Ulangi</button>
+                <button className="btn-primary flex-1" disabled={!pack} onClick={() => saveNext(true)}><Check size={18} /> {queue.length > 1 ? 'Simpan & foto berikutnya' : 'Simpan'}</button>
+                <button className="btn-secondary" disabled={!pack} onClick={() => saveNext(false)}>Simpan saja</button>
+                <button className="btn-secondary" onClick={() => { setShot(null); setPack(null); openCamera() }}><RotateCcw size={18} /> Ulangi</button>
               </div>
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">
-              <button className="btn-primary flex-1 !py-4 text-base" onClick={() => camRef.current?.click()}><Camera size={22} /> Ambil foto</button>
+              <button className="btn-primary flex-1 !py-4 text-base" onClick={openCamera}><Camera size={22} /> Ambil foto</button>
+              <button className="btn-secondary" onClick={() => galRef.current?.click()}><ImageIcon size={18} /> Dari galeri</button>
               <button className="btn-secondary" onClick={skip} disabled={queue.length < 2}><SkipForward size={18} /> Lewati</button>
             </div>
           )}
@@ -168,7 +165,7 @@ export default function FotoCepat() {
                   {j.status === 'ok' ? <Check size={18} /> : j.status === 'gagal' ? <AlertTriangle size={18} /> : <CloudUpload size={18} />}
                 </span>
                 <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{j.name}</span>
-                  <span className="block truncate text-xs text-slate-500">{j.status === 'ok' ? 'Tersimpan di Drive' : j.status === 'gagal' ? j.error : j.status === 'unggah' ? 'Mengunggah…' : 'Menunggu giliran'}</span></span>
+                  <span className="block truncate text-xs text-slate-500">{j.status === 'ok' ? 'Tersimpan di Drive (asli, merah, PNG)' : j.status === 'gagal' ? j.error : j.status === 'unggah' ? 'Mengunggah…' : 'Menunggu giliran'}</span></span>
                 {j.status === 'gagal' && blobsRef.current.has(j.id) && <button className="btn-secondary !px-3 !py-1.5" onClick={() => retry(j.id)}>Ulangi</button>}
               </li>
             ))}

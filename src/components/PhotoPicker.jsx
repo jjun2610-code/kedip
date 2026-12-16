@@ -1,18 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, Image as ImageIcon, RotateCcw, Trash2, Check } from 'lucide-react'
+import PasfotoPanel from './PasfotoPanel'
+import CameraCapture, { nativeCameraPreferred, hasWebcam } from './CameraCapture'
+import { packAsFile } from '../lib/pasfoto'
 
 // Ambil foto dari kamera HP atau galeri, pratinjau, potong (rasio 3:4), lalu keluarkan File.
 // Kompresi akhir dilakukan pemanggil (compressImage). Kamera memakai atribut capture (Chrome Android);
 // bila tidak didukung, perangkat membuka pemilih file biasa, jadi galeri selalu tersedia.
 const W = 300, H = 400, OUT_W = 720, OUT_H = 960
 
-export default function PhotoPicker({ value, onChange, disabled }) {
+// pasfoto: bila true, foto diolah otomatis (deteksi wajah, crop 3:4, latar merah + PNG transparan) dan onChange menerima
+// File latar merah dengan properti .pasfoto (berisi asli/merah/PNG). Tanpa pasfoto perilaku lama (potong manual) tetap.
+export default function PhotoPicker({ value, onChange, disabled, pasfoto = false }) {
   const camRef = useRef(null), galRef = useRef(null), cvs = useRef(null)
   const [src, setSrc] = useState(null) // ImageBitmap yang sedang dipotong
   const [zoom, setZoom] = useState(1), [px, setPx] = useState(0), [py, setPy] = useState(0)
   const prevRef = useRef(null)
   const [err, setErr] = useState('')
   const [preview, setPreview] = useState(null)
+  const [raw, setRaw] = useState(null), [pack, setPack] = useState(null), [cam, setCam] = useState(false)
 
   useEffect(() => {
     if (!value) { setPreview(null); return }
@@ -36,6 +42,7 @@ export default function PhotoPicker({ value, onChange, disabled }) {
     if (!/^image\//.test(f.type)) return setErr('Berkas harus berupa gambar.')
     if (f.size > 25 * 1024 * 1024) return setErr('Foto terlalu besar (maks 25 MB).')
     prevRef.current = value
+    if (pasfoto) { setPack(null); setRaw(f); return }
     try { const b = await createImageBitmap(f); setZoom(1); setPx(0); setPy(0); setSrc(b) }
     catch { setErr('Gambar tidak dapat dibaca. Coba foto lain.') }
   }
@@ -53,15 +60,25 @@ export default function PhotoPicker({ value, onChange, disabled }) {
     const t = setTimeout(() => commit(src, zoom, px, py), 150)
     return () => clearTimeout(t)
   }, [src, zoom, px, py])
-  const use = () => { commit(src, zoom, px, py); setSrc(null) }
-  const cancel = () => { setSrc(null); onChange(prevRef.current ?? null) } // batal = kembali ke pilihan sebelumnya
-  const reset = () => { onChange(null); setSrc(null); setErr('') }
+  const use = () => { if (pasfoto) { if (pack) onChange(packAsFile(pack)); setRaw(null); return } commit(src, zoom, px, py); setSrc(null) }
+  const cancel = () => { setSrc(null); setRaw(null); onChange(prevRef.current ?? null) } // batal = kembali ke pilihan sebelumnya
+  const reset = () => { onChange(null); setSrc(null); setRaw(null); setErr('') }
+  const openCamera = () => { if (!pasfoto || nativeCameraPreferred() || !hasWebcam()) camRef.current?.click(); else setCam(true) }
 
   return (
     <div className="space-y-2">
       <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" data-testid="foto-kamera" disabled={disabled} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
       <input ref={galRef} type="file" accept="image/*" className="hidden" data-testid="foto-galeri" disabled={disabled} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
-      {src ? (
+      {cam && <CameraCapture onCapture={(f) => { setCam(false); pick(f) }} onClose={() => setCam(false)} onError={() => { setCam(false); setErr('Kamera tidak dapat dibuka. Pilih foto dari galeri atau izinkan akses kamera.') }} />}
+      {pasfoto && raw ? (
+        <div className="space-y-2">
+          <PasfotoPanel raw={raw} onResult={setPack} />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-primary" disabled={!pack} onClick={use} data-testid="gunakan-pasfoto"><Check size={18} /> Gunakan foto</button>
+            <button type="button" className="btn-secondary" onClick={cancel}>Batal</button>
+          </div>
+        </div>
+      ) : src ? (
         <div className="space-y-2">
           <canvas ref={cvs} className="mx-auto block max-w-full rounded-xl border border-brand-200 bg-white" style={{ width: W, height: 'auto', aspectRatio: `${W}/${H}` }} />
           <label className="block text-xs font-semibold text-slate-600">Perbesar
@@ -79,7 +96,7 @@ export default function PhotoPicker({ value, onChange, disabled }) {
         <div className="flex flex-wrap items-center gap-3">
           {preview && <img src={preview} alt="Pratinjau foto" className="h-28 w-[84px] rounded-lg border border-brand-200 object-cover" />}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-secondary" disabled={disabled} onClick={() => camRef.current?.click()}>{preview ? <RotateCcw size={18} /> : <Camera size={18} />} {preview ? 'Ambil ulang' : 'Ambil foto'}</button>
+            <button type="button" className="btn-secondary" disabled={disabled} onClick={openCamera}>{preview ? <RotateCcw size={18} /> : <Camera size={18} />} {preview ? 'Ambil ulang' : 'Ambil foto'}</button>
             <button type="button" className="btn-secondary" disabled={disabled} onClick={() => galRef.current?.click()}><ImageIcon size={18} /> Pilih dari galeri</button>
             {preview && <button type="button" className="btn-secondary" disabled={disabled} onClick={reset}><Trash2 size={18} /> Hapus pilihan</button>}
           </div>
