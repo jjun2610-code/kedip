@@ -119,9 +119,9 @@ test('KEGAGALAN Drive saat unggah: tidak ada baris metadata', async () => {
 
 test('ambil foto: matriks akses, 404 seragam, ETag/304, header aman', async () => {
   const w = world(); const r = await up(w.p, 'admin', 'FOTO_SISWA', S1); const id = r.body.file.id
-  const ok = { admin: 200, waliA: 200, tuTanpa: 200, tuIzin: 200, siswa1: 200 }
+  const ok = { admin: 200, waliA: 200, guruB: 200, tuTanpa: 200, tuIzin: 200, siswa1: 200 }
   for (const [who, st] of Object.entries(ok)) assert.equal((await getFile(w.p, who, id, null)).status, st, who)
-  for (const who of ['guruB', 'siswa2', 'adminWajibGanti', 'adminNonaktif']) assert.equal((await getFile(w.p, who, id, null)).status, 404, who)
+  for (const who of ['siswa2', 'adminWajibGanti', 'adminNonaktif']) assert.equal((await getFile(w.p, who, id, null)).status, 404, who)
   assert.equal((await getFile(w.p, 'hantu', id, null)).status, 401)
   assert.equal((await getFile(w.p, 'admin', uuid(777), null)).status, 404)
   const g = await getFile(w.p, 'waliA', id, null)
@@ -129,7 +129,7 @@ test('ambil foto: matriks akses, 404 seragam, ETag/304, header aman', async () =
   assert.equal(g.bytes.length, 2000)
   const before = w.fd.calls.download
   const nm = await getFile(w.p, 'waliA', id, g.headers.ETag); assert.equal(nm.status, 304); assert.equal(w.fd.calls.download, before, '304 tidak boleh mengunduh dari Drive')
-  const bad = await getFile(w.p, 'guruB', id, g.headers.ETag); assert.equal(bad.status, 404, 'ETag tidak boleh menembus hak akses')
+  const bad = await getFile(w.p, 'siswa2', id, g.headers.ETag); assert.equal(bad.status, 404, 'ETag tidak boleh menembus hak akses')
 })
 test('hapus foto: hanya yang berhak; guru kelas lain tidak bisa', async () => {
   const w = world(); const r = await up(w.p, 'admin', 'FOTO_SISWA', S1); const id = r.body.file.id

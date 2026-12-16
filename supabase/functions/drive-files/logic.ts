@@ -57,7 +57,9 @@ export async function authorize(p: Ports, a: Actor, op: "read" | "write", kind: 
   const s = await p.getStudentClass(ownerId);
   if (!s.exists) return false;
   if (a.role === "TU") return op === "read" || a.permissions.includes("siswa"); // TU: perilaku lama (kedip_has_perm('siswa'))
-  if (a.role === "GURU") return !!s.class_id && await p.isHomeroom(a.id, s.class_id);
+  // Guru: melihat foto semua siswa (dibutuhkan untuk verifikasi wajah di layar Scan; kedip_scan sudah
+  // memberi nama & foto_file_id kepada semua guru). Mengubah/menghapus tetap hanya wali kelas.
+  if (a.role === "GURU") return op === "read" || (!!s.class_id && await p.isHomeroom(a.id, s.class_id));
   if (a.role === "SISWA") return op === "read" && a.student_id === ownerId;
   return false;
 }

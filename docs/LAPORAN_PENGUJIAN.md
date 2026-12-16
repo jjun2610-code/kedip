@@ -79,3 +79,11 @@ Catatan: data pada uji ini tiruan, jadi uji ini tidak membuktikan pengambilan da
 | Pembatas 30 kegagalan per IP | memblokir; IP lain tidak terpengaruh |
 | Halaman `/q` (mock): kode dibaca dari #, dihapus dari URL, galat ditampilkan | lulus |
 | Tidak diuji: pemindaian kamera sungguhan di HP; pembatas 30 kegagalan lewat HTTP penuh |  |
+
+## Tahap perbaikan audit 2 (branch `fix/audit-tahap-2`, belum di-deploy)
+
+- **H3 alur presensi inti** (diuji nyata di produksi dengan data sementara `ZZ*`, sudah dibersihkan): RFID valid -> OK (TERLAMBAT, method RFID, device_id terisi); kartu dobel -> `SUDAH_TERCATAT` tanpa baris kedua; siswa nonaktif, UID tak dikenal, UID terlalu pendek (400), kunci salah (401), perangkat dinonaktifkan (401); QR via `kedip_scan` oleh ADMIN dan GURU (OK lalu duplikat, balapan 2 permintaan paralel hanya 1 baris); anon ditolak (42501). Logika DB di transaksi yang di-rollback: hari libur, bukan hari sekolah, mode RFID-saja/QR-saja, status HADIR bila tepat waktu, kode >64 karakter. Rekap menampilkan hasil scan. Catatan: siswa tanpa kelas tidak dihitung di `kedip_dashboard` (rancangan, bukan bug).
+- **M1** tombol backup JSON: `kedip_holidays` tidak punya `created_at`; sekarang diurutkan per tabel (`att_date`, `id` untuk settings).
+- **M2/M3** foto Drive: cache persisten (Cache API) + memori, dikosongkan saat keluar; guru boleh *membaca* foto semua siswa (menulis tetap wali kelas). Perubahan Edge Function `drive-files` perlu deploy setelah disetujui.
+- **M4** dependensi: jspdf 4.2.1, jspdf-autotable 5.0.9, react-router-dom 7.18.7. PDF rekap/buku/kredensial/kartu/lembar, Excel tulis/baca, rute `/login` dan `/q` diuji. `write-excel-file` tetap 2.3.10 (naik ke 4.x butuh migrasi API; sisa temuan moderate hanya pada paket Node `archiver` yang tidak ikut bundel browser, sudah diperiksa).
+- **M5** header: CSP ketat + `X-Frame-Options: DENY` di `vercel.json`; diuji pada build produksi (halaman login dan `/q`, worker blob) tanpa pelanggaran CSP.

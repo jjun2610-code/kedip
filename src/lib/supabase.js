@@ -53,24 +53,51 @@ export async function photoUrl(path) {
 }
 
 // ---- Foto di Google Drive (lewat Edge Function drive-files; tidak ada tautan publik) ----
-const driveCache = new Map() // fileId -> { url, etag }
+// Cache dua lapis: memori (objectURL) + Cache API peramban (persisten antar-kunjungan, hemat egress/Edge Function).
+// ID berkas tidak berubah isinya (unggah ulang = ID baru), jadi entri cache aman dipakai tanpa validasi ulang.
+// Cache dikosongkan saat keluar (SIGNED_OUT) agar foto tidak tertinggal di perangkat bersama.
+const driveCache = new Map() // fileId -> { url }
 const driveInflight = new Map()
+const PHOTO_CACHE = 'kedip-drive-photos-v1', PHOTO_CACHE_MAX = 400
+const cacheKey = (fileId) => `${location.origin}/__kedip_photo/${encodeURIComponent(fileId)}`
+const hasCacheApi = () => { try { return typeof caches !== 'undefined' } catch { return false } }
+async function photoCacheGet(fileId) {
+  if (!hasCacheApi()) return null
+  try { const c = await caches.open(PHOTO_CACHE); const r = await c.match(cacheKey(fileId)); return r ? await r.blob() : null } catch { return null }
+}
+async function photoCachePut(fileId, blob) {
+  if (!hasCacheApi()) return
+  try {
+    const c = await caches.open(PHOTO_CACHE)
+    await c.put(cacheKey(fileId), new Response(blob, { headers: { 'Content-Type': blob.type || 'image/jpeg' } }))
+    const ks = await c.keys()
+    for (const k of ks.slice(0, Math.max(0, ks.length - PHOTO_CACHE_MAX))) await c.delete(k)
+  } catch { /* penyimpanan penuh/diblokir: abaikan */ }
+}
+export async function clearPhotoCache() {
+  for (const v of driveCache.values()) { try { URL.revokeObjectURL(v.url) } catch { /* abaikan */ } }
+  driveCache.clear()
+  if (hasCacheApi()) { try { await caches.delete(PHOTO_CACHE) } catch { /* abaikan */ } }
+}
+supabase.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') clearPhotoCache() })
 export async function driveFileUrl(fileId) {
   if (!fileId) return null
+  const hit = driveCache.get(fileId)
+  if (hit) return hit.url
   if (driveInflight.has(fileId)) return driveInflight.get(fileId)
   const job = (async () => {
     try {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) return null
-      const hit = driveCache.get(fileId)
-      const headers = { Authorization: `Bearer ${session.access_token}`, apikey: key }
-      if (hit) headers['If-None-Match'] = hit.etag
-      const res = await fetch(`${FUNCTIONS_URL}/drive-files?file=${encodeURIComponent(fileId)}`, { headers })
-      if (res.status === 304 && hit) return hit.url
-      if (!res.ok) return null
-      const url = URL.createObjectURL(await res.blob())
-      if (hit) URL.revokeObjectURL(hit.url)
-      driveCache.set(fileId, { url, etag: res.headers.get('ETag') || '' })
+      let blob = await photoCacheGet(fileId)
+      if (!blob) {
+        const res = await fetch(`${FUNCTIONS_URL}/drive-files?file=${encodeURIComponent(fileId)}`, { headers: { Authorization: `Bearer ${session.access_token}`, apikey: key } })
+        if (!res.ok) return null
+        blob = await res.blob()
+        await photoCachePut(fileId, blob)
+      }
+      const url = URL.createObjectURL(blob)
+      driveCache.set(fileId, { url })
       return url
     } catch { return null } finally { driveInflight.delete(fileId) }
   })()

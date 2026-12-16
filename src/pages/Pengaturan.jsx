@@ -188,9 +188,11 @@ function Kuota() {
   const backup = async () => {
     setBusy(true)
     try {
+      // Kolom urut per tabel: kedip_settings & kedip_holidays tidak punya created_at.
+      const ORDER_COL = { kedip_settings: 'id', kedip_holidays: 'att_date' }
       const tables = ['kedip_settings', 'kedip_classes', 'kedip_students', 'kedip_profiles', 'kedip_class_history', 'kedip_attendance', 'kedip_holidays', 'kedip_wa_logs']
       const out = { app: 'KEDIP', exported_at: new Date().toISOString(), version: __APP_VERSION__, tables: {} }
-      for (const t of tables) out.tables[t] = await fetchAll(() => supabase.from(t).select('*').order(t === 'kedip_settings' ? 'id' : 'created_at', { ascending: true, nullsFirst: true }))
+      for (const t of tables) out.tables[t] = await fetchAll(() => supabase.from(t).select('*').order(ORDER_COL[t] || 'created_at', { ascending: true, nullsFirst: true }))
       downloadBlob(new Blob([JSON.stringify(out)], { type: 'application/json' }), `kedip-backup-${todayStr()}.json`)
       const now = new Date().toISOString(); try { localStorage.setItem('kedip-last-backup', now) } catch { /* abaikan */ } setLast(now)
       toast.ok('Backup diunduh. Simpan di tempat aman (Google Drive/flashdisk).')
