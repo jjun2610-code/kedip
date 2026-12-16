@@ -13,19 +13,24 @@ const SIZE_BIG_MAX = 1900 * 1024 // ASSET_MAX server = 2 MB
 
 // ---------- Geometri (murni, dapat diuji) ----------
 
-// Komposisi pasfoto 3:4: tinggi bingkai = 2,7x tinggi kotak wajah, titik tengah wajah di 45% dari atas.
+// Komposisi pasfoto 3:4: tinggi bingkai = 2,25x tinggi kotak wajah (kepala ~58% tinggi foto, bahu terlihat),
+// titik tengah wajah di 44% dari atas.
 // adj: { zoom (>=1 memperbesar), dx, dy (-1..1 geser) }. Bila wajah tidak ada: potong tengah ("cover").
 export function cropRect(face, imgW, imgH, adj = {}) {
   const zoom = Math.max(0.5, adj.zoom || 1), dx = adj.dx || 0, dy = adj.dy || 0
   let H, W, left, top
   if (face && face.w > 0 && face.h > 0) {
-    H = (face.h * 2.7) / zoom; W = H * 0.75
+    H = (face.h * 2.25) / zoom; W = H * 0.75
     left = face.x + face.w / 2 - W / 2 + dx * W * 0.25
-    top = face.y + face.h / 2 - 0.45 * H + dy * H * 0.25
+    top = face.y + face.h / 2 - 0.44 * H + dy * H * 0.25
   } else {
     H = Math.min(imgH, imgW / 0.75) / zoom; W = H * 0.75
     left = (imgW - W) / 2 + dx * W * 0.25; top = (imgH - H) / 2 + dy * H * 0.25
   }
+  // Bingkai tidak boleh keluar dari foto (tidak ada pita merah/abu di tepi): perkecil bila terlalu besar, lalu geser masuk.
+  const k = Math.min(1, imgH / H, imgW / W)
+  if (k < 1) { const cx = left + W / 2, cy = top + H / 2; W *= k; H *= k; left = cx - W / 2; top = cy - H / 2 }
+  left = Math.min(Math.max(0, left), imgW - W); top = Math.min(Math.max(0, top), imgH - H)
   return { x: left, y: top, w: W, h: H }
 }
 
@@ -38,25 +43,87 @@ export function pickFace(faces) {
   return { face: { x, y, w, h, score: best.score ?? best.boxScore ?? null }, count: ok.length }
 }
 
-// alpha 0..255 (Uint8ClampedArray w*h): haluskan tepi, buang bayangan lemah, dan PASTIKAN area wajah tetap utuh.
-export function refineAlpha(alpha, w, h, face /* di koordinat kanvas hasil crop, atau null */) {
-  const out = new Uint8ClampedArray(alpha.length)
-  for (let i = 0; i < alpha.length; i++) {
-    const a = alpha[i] / 255
-    const t = Math.min(1, Math.max(0, (a - 0.18) / 0.64)) // di bawah 0,18 -> 0 ; di atas 0,82 -> 1
-    out[i] = Math.round(t * t * (3 - 2 * t) * 255) // smoothstep
-  }
-  if (face) { // elips pelindung wajah: tidak boleh ada lubang pada wajah akibat kesalahan mask
-    // Kotak wajah detektor jauh lebih lebar dari wajah sebenarnya (memuat latar di samping kepala), jadi yang dipaksa utuh
-    // hanya INTI wajah (elips kecil); tepi kepala/rambut ditentukan oleh mask agar latar tidak ikut terbawa.
-    const cx = face.x + face.w / 2, cy = face.y + face.h / 2 + face.h * 0.04, rx = face.w * 0.24, ry = face.h * 0.27
-    const y0 = Math.max(0, Math.floor(cy - ry)), y1 = Math.min(h - 1, Math.ceil(cy + ry))
-    for (let y = y0; y <= y1; y++) {
-      const dyy = (y - cy) / ry, span = Math.sqrt(Math.max(0, 1 - dyy * dyy)) * rx
-      const x0 = Math.max(0, Math.floor(cx - span)), x1 = Math.min(w - 1, Math.ceil(cx + span))
-      for (let x = x0; x <= x1; x++) out[y * w + x] = 255
+// Bersihkan mask biner: buang bercak terpisah (hanya komponen yang memuat inti wajah/terbesar dipertahankan) dan
+// tutup lubang kecil di dalam badan. Mengembalikan Uint8Array 0/1.
+export function cleanMask(m, w, h, seed /* {x,y} titik di dalam orang, atau null */) {
+  const n = w * h, lab = new Int32Array(n), sizes = [0]
+  let L = 0
+  const stack = new Int32Array(n)
+  for (let i = 0; i < n; i++) {
+    if (!m[i] || lab[i]) continue
+    L++; let sp = 0, cnt = 0; stack[sp++] = i; lab[i] = L
+    while (sp) {
+      const c = stack[--sp]; cnt++
+      const x = c % w, y = (c / w) | 0
+      if (x > 0 && m[c - 1] && !lab[c - 1]) { lab[c - 1] = L; stack[sp++] = c - 1 }
+      if (x < w - 1 && m[c + 1] && !lab[c + 1]) { lab[c + 1] = L; stack[sp++] = c + 1 }
+      if (y > 0 && m[c - w] && !lab[c - w]) { lab[c - w] = L; stack[sp++] = c - w }
+      if (y < h - 1 && m[c + w] && !lab[c + w]) { lab[c + w] = L; stack[sp++] = c + w }
     }
+    sizes.push(cnt)
   }
+  let keep = 0
+  if (seed) { const sx = Math.min(w - 1, Math.max(0, Math.round(seed.x))), sy = Math.min(h - 1, Math.max(0, Math.round(seed.y))); keep = lab[sy * w + sx] }
+  if (!keep) { let best = 0; for (let k = 1; k <= L; k++) if (sizes[k] > best) { best = sizes[k]; keep = k } }
+  const out = new Uint8Array(n)
+  for (let i = 0; i < n; i++) out[i] = lab[i] === keep ? 1 : 0
+  // lubang: latar (0) yang tidak tersambung ke tepi gambar dan kecil -> isi
+  const seen = new Uint8Array(n), maxHole = Math.round(n * 0.015)
+  for (let i = 0; i < n; i++) {
+    if (out[i] || seen[i]) continue
+    let sp = 0, cnt = 0, touches = false; const cells = []; stack[sp++] = i; seen[i] = 1
+    while (sp) {
+      const c = stack[--sp]; cnt++; if (cnt <= maxHole + 1) cells.push(c)
+      const x = c % w, y = (c / w) | 0
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) touches = true
+      if (x > 0 && !out[c - 1] && !seen[c - 1]) { seen[c - 1] = 1; stack[sp++] = c - 1 }
+      if (x < w - 1 && !out[c + 1] && !seen[c + 1]) { seen[c + 1] = 1; stack[sp++] = c + 1 }
+      if (y > 0 && !out[c - w] && !seen[c - w]) { seen[c - w] = 1; stack[sp++] = c - w }
+      if (y < h - 1 && !out[c + w] && !seen[c + w]) { seen[c + w] = 1; stack[sp++] = c + w }
+    }
+    if (!touches && cnt <= maxHole) for (const c of cells) out[c] = 1
+  }
+  return out
+}
+
+// erosi persegi (r piksel) lalu pengaburan 3x3 pada mask biner -> tepi bersih 1-2 px tanpa sisa warna latar.
+function erodeBlur(m, w, h, r) {
+  const e = new Uint8Array(m.length)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let ok = 1
+    for (let dy = -r; dy <= r && ok; dy++) for (let dx = -r; dx <= r; dx++) {
+      const yy = y + dy, xx = x + dx
+      if (yy < 0 || xx < 0 || yy >= h || xx >= w) continue // tepi gambar dianggap sama (badan memotong bingkai)
+      if (!m[yy * w + xx]) { ok = 0; break }
+    }
+    e[y * w + x] = ok
+  }
+  const o = new Float32Array(m.length)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let sum = 0, c = 0
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = y + dy, xx = x + dx; if (yy < 0 || xx < 0 || yy >= h || xx >= w) continue; sum += e[yy * w + xx]; c++ }
+    o[y * w + x] = sum / c
+  }
+  return o
+}
+
+// alpha 0..255 (Uint8ClampedArray w*h) -> alpha bersih: smoothstep, buang bercak/lubang, kikis tepi, dan
+// PASTIKAN inti wajah tetap utuh (hanya elips kecil, bukan seluruh kotak deteksi).
+export function refineAlpha(alpha, w, h, face /* di koordinat kanvas hasil crop, atau null */) {
+  const n = alpha.length, soft = new Float32Array(n), bin = new Uint8Array(n)
+  for (let i = 0; i < n; i++) {
+    const a = alpha[i] / 255
+    const t = Math.min(1, Math.max(0, (a - 0.3) / 0.5)) // di bawah 0,30 -> 0 ; di atas 0,80 -> 1
+    soft[i] = t * t * (3 - 2 * t); bin[i] = soft[i] >= 0.5 ? 1 : 0
+  }
+  const cx = face ? face.x + face.w / 2 : 0, cy = face ? face.y + face.h / 2 + face.h * 0.04 : 0, rx = face ? face.w * 0.24 : 0, ry = face ? face.h * 0.27 : 0
+  const inCore = (x, y) => { const dx = (x - cx) / rx, dy = (y - cy) / ry; return dx * dx + dy * dy <= 1 }
+  if (face) for (let y = Math.max(0, Math.floor(cy - ry)); y <= Math.min(h - 1, Math.ceil(cy + ry)); y++) for (let x = Math.max(0, Math.floor(cx - rx)); x <= Math.min(w - 1, Math.ceil(cx + rx)); x++) if (inCore(x, y)) bin[y * w + x] = 1
+  const clean = cleanMask(bin, w, h, face ? { x: cx, y: cy } : null)
+  const edge = erodeBlur(clean, w, h, 1)
+  const out = new Uint8ClampedArray(n)
+  for (let i = 0; i < n; i++) out[i] = Math.round(soft[i] * edge[i] * 255)
+  if (face) for (let y = Math.max(0, Math.floor(cy - ry)); y <= Math.min(h - 1, Math.ceil(cy + ry)); y++) for (let x = Math.max(0, Math.floor(cx - rx)); x <= Math.min(w - 1, Math.ceil(cx + rx)); x++) if (inCore(x, y)) out[y * w + x] = 255
   return out
 }
 

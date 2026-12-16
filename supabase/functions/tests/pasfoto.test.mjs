@@ -1,15 +1,22 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cropRect, pickFace, refineAlpha, maskStats, maskLooksBad, savePasfoto, OUT_W, OUT_H } from '../../../src/lib/pasfoto.js'
+import { cleanMask, cropRect, pickFace, refineAlpha, maskStats, maskLooksBad, savePasfoto, OUT_W, OUT_H } from '../../../src/lib/pasfoto.js'
 
 test('crop 3:4: rasio tepat, wajah di tengah horizontal dan ±45% dari atas', () => {
   const face = { x: 800, y: 500, w: 300, h: 380 }
   const r = cropRect(face, 2000, 2600)
   assert.ok(Math.abs(r.w / r.h - 0.75) < 1e-9)
-  assert.ok(Math.abs(r.h - face.h * 2.7) < 1e-6)
+  assert.ok(Math.abs(r.h - face.h * 2.25) < 1e-6)
   assert.ok(Math.abs((face.x + face.w / 2) - (r.x + r.w / 2)) < 1e-6)
-  assert.ok(Math.abs(((face.y + face.h / 2) - r.y) / r.h - 0.45) < 1e-9)
+  assert.ok(Math.abs(((face.y + face.h / 2) - r.y) / r.h - 0.44) < 1e-9)
   assert.ok(OUT_H / OUT_W === 4 / 3)
+})
+test('bingkai crop tidak pernah keluar dari foto (tanpa pita kosong di tepi), rasio tetap 3:4', () => {
+  const face = { x: 200, y: 200, w: 260, h: 260 } // webcam 640x480: ruang bawah sempit
+  const r = cropRect(face, 640, 480)
+  assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= 640 + 1e-6 && r.y + r.h <= 480 + 1e-6)
+  assert.ok(Math.abs(r.w / r.h - 0.75) < 1e-9)
+  for (const adj of [{ dx: 1 }, { dy: 1 }, { dx: -1, dy: -1 }, { zoom: 0.7 }]) { const q = cropRect(face, 640, 480, adj); assert.ok(q.x >= 0 && q.y >= 0 && q.x + q.w <= 640 + 1e-6 && q.y + q.h <= 480 + 1e-6, JSON.stringify(adj)) }
 })
 test('zoom & geser menggeser/memperkecil bingkai; tanpa wajah dipotong di tengah (cover)', () => {
   const face = { x: 800, y: 500, w: 300, h: 380 }
@@ -24,15 +31,27 @@ test('pilih wajah terbesar dan hitung jumlah', () => {
   assert.equal(p.count, 2); assert.deepEqual([p.face.w, p.face.h], [200, 260])
   assert.deepEqual(pickFace([]), { face: null, count: 0 })
 })
-test('refineAlpha: wajah dipaksa utuh, latar lemah dibuang, tepi dihaluskan', () => {
-  const w = 100, h = 100, a = new Uint8ClampedArray(w * h).fill(20) // semua latar lemah
-  for (let i = 0; i < 100; i++) a[50 * w + i] = 128 // satu baris setengah
-  const out = refineAlpha(a, w, h, { x: 30, y: 30, w: 40, h: 50 })
-  assert.equal(out[0], 0); assert.equal(out[55 * w + 50], 255, 'pusat wajah utuh') // lubang pada wajah tertutup
-  assert.equal(out[31 * w + 31], 0, 'sudut kotak wajah (latar) TIDAK dipaksa ikut')
-  assert.equal(out[55 * w + 31], 0, 'sisi kotak wajah (latar di samping kepala) TIDAK dipaksa ikut')
-  assert.ok(out[50 * w + 5] > 100 && out[50 * w + 5] < 160, 'nilai tengah tetap lunak')
-  assert.equal(refineAlpha(new Uint8ClampedArray([255, 0, 255, 0]), 2, 2, null).join(), '255,0,255,0')
+test('cleanMask: buang bercak terpisah, tutup lubang kecil, pertahankan komponen berisi titik wajah', () => {
+  const w = 60, h = 60, m = new Uint8Array(w * h)
+  for (let y = 10; y < 50; y++) for (let x = 15; x < 45; x++) m[y * w + x] = 1 // orang
+  m[30 * w + 30] = 0; m[30 * w + 31] = 0 // lubang kecil
+  for (let y = 2; y < 5; y++) for (let x = 2; x < 5; x++) m[y * w + x] = 1 // bercak terpisah
+  const o = cleanMask(m, w, h, { x: 30, y: 25 })
+  assert.equal(o[3 * w + 3], 0, 'bercak dibuang'); assert.equal(o[30 * w + 30], 1, 'lubang ditutup'); assert.equal(o[20 * w + 20], 1)
+  assert.equal(cleanMask(m, w, h, null)[3 * w + 3], 0, 'tanpa titik wajah: komponen terbesar')
+})
+test('refineAlpha: inti wajah utuh, latar di samping kotak wajah tidak ikut, bercak & tepi dibersihkan', () => {
+  const w = 100, h = 120, a = new Uint8ClampedArray(w * h)
+  for (let y = 40; y < 120; y++) for (let x = 20; x < 80; x++) a[y * w + x] = 255 // badan+kepala
+  for (let y = 5; y < 8; y++) for (let x = 5; x < 8; x++) a[y * w + x] = 255 // bercak latar
+  const face = { x: 25, y: 30, w: 50, h: 50 }
+  a[55 * w + 50] = 0 // lubang pada wajah
+  const out = refineAlpha(a, w, h, face)
+  assert.equal(out[6 * w + 6], 0, 'bercak terpisah hilang'); assert.equal(out[55 * w + 50], 255, 'inti wajah utuh')
+  assert.equal(out[35 * w + 27], 0, 'sudut kotak wajah di luar orang tidak dipaksa')
+  assert.equal(out[100 * w + 50], 255, 'badan tetap utuh')
+  assert.ok(out[100 * w + 20] < 255, 'tepi dikikis/dihaluskan')
+  assert.equal(refineAlpha(new Uint8ClampedArray(100), 10, 10, null).every((v) => v === 0), true)
 })
 test('maskLooksBad menandai mask kosong/penuh', () => {
   const n = 100 * 100
