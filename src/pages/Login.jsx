@@ -9,7 +9,7 @@ import { cx } from '../lib/utils'
 // Pilihan jenis akun hanya mengubah label dan petunjuk; autentikasi tetap satu pintu (Supabase Auth).
 const KINDS = {
   siswa: { label: 'Siswa', icon: GraduationCap, field: 'NISN', ph: 'Masukkan NISN', mode: 'numeric', hint: 'Login pertama: username dan password adalah NISN. Anda akan diminta membuat password baru.' },
-  staf: { label: 'Admin, Guru & TU', icon: UserCog, field: 'Username', ph: 'Username', mode: 'text', hint: 'Gunakan akun yang diberikan Admin sekolah.' },
+  staf: { label: 'Admin, Guru & TU', icon: UserCog, field: 'Email / Username', ph: 'nama@gmail.com', mode: 'email', hint: 'Masuk dengan email (Gmail) yang didaftarkan Admin sekolah. Akun lama masih bisa memakai username-nya.' },
 }
 
 export default function Login() {

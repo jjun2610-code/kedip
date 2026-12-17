@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { derivePw, gateReset, getPepper, markPeppered } from "./pwguard.ts";
+import { authEmail, newUsernameError, normalizeIdentity, validIdentity } from "./identity.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -9,7 +10,6 @@ const cors = {
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const ROLES = ["ADMIN", "GURU", "TU", "SISWA"];
 const PERMS = ["siswa", "kelas", "presensi"];
-const USERNAME = /^[a-z0-9._-]{3,40}$/;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -25,14 +25,15 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
     const pepper = await getPepper(admin);
-    const email = (name: string) => `${name}@kedip.local`;
+    const email = authEmail;
 
     if (body.action === "create") {
-      const username = String(body.username ?? "").toLowerCase().trim();
+      const username = normalizeIdentity(body.username);
       const role = String(body.role ?? "");
       const password = String(body.password ?? "");
-      if (!USERNAME.test(username)) return json({ error: "Username 3-40 karakter: huruf kecil, angka, titik, strip, garis bawah" }, 400);
       if (!ROLES.includes(role)) return json({ error: "Peran tidak valid" }, 400);
+      const ue = newUsernameError(role, username);
+      if (ue) return json({ error: ue }, 400);
       if (password.length < 8) return json({ error: "Password minimal 8 karakter" }, 400);
       const full_name = String(body.full_name ?? "").trim();
       if (full_name.length < 2) return json({ error: "Nama wajib diisi" }, 400);
@@ -115,8 +116,8 @@ Deno.serve(async (req) => {
 
     if (body.action === "unlock") {
       // Pemulihan: hapus pembatasan login satu akun tanpa mengubah sandinya
-      const uname = String(body.username ?? "").toLowerCase().trim();
-      if (!USERNAME.test(uname)) return json({ error: "Username tidak valid" }, 400);
+      const uname = normalizeIdentity(body.username);
+      if (!validIdentity(uname)) return json({ error: "Username tidak valid" }, 400);
       await gateReset(admin, uname);
       return json({ ok: true });
     }
