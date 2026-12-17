@@ -3,7 +3,6 @@ import { Download, RefreshCw, ArrowUpCircle, CheckCircle2, AlertTriangle, Smartp
 import { useUpdate } from '../lib/useUpdate'
 import { KedipUpdater, isNative } from '../lib/native'
 import { useAuth } from '../lib/auth'
-import { publicUrl } from '../lib/supabase'
 import { fmtDate, fmtBytes, cx } from '../lib/utils'
 import { PageTitle, Loading, Modal, Spinner } from '../components/ui'
 
@@ -53,9 +52,7 @@ export default function AplikasiHP() {
     <div>
       <PageTitle title="Aplikasi HP" subtitle="Unduh dan perbarui aplikasi Android KEDIP" />
       <div className="card mb-3 text-center">
-        <img src={publicUrl(settings?.logo_path) || '/icon.svg'} alt="Logo KEDIP" className="mx-auto h-20 w-20 rounded-2xl object-contain" />
-        <h2 className="mt-2 text-2xl font-extrabold text-brand-800">KEDIP</h2>
-        <p className="text-sm text-slate-500">Kehadiran Digital dan Informasi Presensi</p>
+        <img src="/logo-kedip.png" alt="KEDIP - Kehadiran Digital dan Informasi Presensi" className="mx-auto w-56 max-w-full object-contain" />
       </div>
       {u.loading && !m ? <Loading /> : (
         <div className="card mb-3">

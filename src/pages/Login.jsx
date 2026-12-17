@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { Eye, EyeOff, LogIn, MessageCircle, GraduationCap, UserCog, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../lib/auth'
-import { supabase, publicUrl, errMsg } from '../lib/supabase'
+import { supabase, errMsg } from '../lib/supabase'
 import { Spinner } from '../components/ui'
 import { cx } from '../lib/utils'
 
@@ -31,14 +31,11 @@ export default function Login() {
     setErr(''); setBusy(true)
     try { await signIn(id, pw) } catch (x) { setErr(errMsg(x)) } finally { setBusy(false) }
   }
-  const logo = publicUrl(info?.logo_path)
   return (
     <div className="flex min-h-full items-center justify-center bg-gradient-to-b from-brand-300 via-brand-100 to-surface p-4">
       <div className="w-full max-w-md">
         <div className="mb-5 text-center">
-          <img src={logo || '/icon.svg'} alt="Logo SDN Tanjung Baru" className="mx-auto mb-3 h-20 w-20 rounded-3xl bg-white object-contain p-1 shadow-soft" />
-          <h1 className="text-4xl font-extrabold tracking-tight text-brand-900">KEDIP</h1>
-          <p className="text-sm text-brand-800">Kehadiran Digital dan Informasi Presensi</p>
+          <img src="/logo-kedip.png" alt="KEDIP - Kehadiran Digital dan Informasi Presensi" className="mx-auto mb-2 w-60 max-w-[70%] rounded-3xl bg-white object-contain p-2 shadow-soft" />
           <p className="mt-1 text-base font-bold text-brand-900">{info?.school_name || 'SDN Tanjung Baru'}</p>
         </div>
         <form onSubmit={submit} className="rounded-3xl border border-brand-100 bg-white p-5 shadow-soft sm:p-6">
