@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { authEmail, MAX_IDENTITY, normalizeIdentity } from "./identity.ts";
 import { clientIp, derivePw, gateBegin, gateOk, getPepper, ipHash, isPeppered, markPeppered, signInPw, waitText } from "./pwguard.ts";
 
 const cors = {
@@ -14,8 +15,8 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Metode tidak diizinkan" }, 405);
   try {
     const { username: raw, password } = await req.json();
-    const username = String(raw ?? "").trim().toLowerCase().replace(/@kedip\.local$/, "");
-    if (!username || username.length > 60 || typeof password !== "string" || !password || password.length > 200) return json({ error: BAD }, 400);
+    const username = normalizeIdentity(raw);
+    if (!username || username.length > MAX_IDENTITY || typeof password !== "string" || !password || password.length > 200) return json({ error: BAD }, 400);
     const url = Deno.env.get("SUPABASE_URL")!;
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
     const pepper = await getPepper(admin);
@@ -31,7 +32,7 @@ Deno.serve(async (req) => {
     // 2) Verifikasi sandi. Akun berpepper: hanya sandi terderivasi. Akun lama: sandi mentah, lalu dimigrasi.
     const anon = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false } });
     const { data: prof } = await admin.from("kedip_profiles").select("id, active, must_change_password").eq("username", username).maybeSingle();
-    const email = `${username}@kedip.local`;
+    const email = authEmail(username);
     const peppered = await isPeppered(admin, prof?.id ?? null);
     const derived = await derivePw(pepper, password);
     let { data, error, derived: usedDerived } = await signInPw(anon, email, password, pepper, peppered);

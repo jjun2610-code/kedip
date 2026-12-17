@@ -7,6 +7,7 @@ import { PageTitle, Loading, ErrorBox, Empty, Modal, Field, Confirm, useToast, S
 import { cx, compressImage } from '../lib/utils'
 
 const ROLES = [['GURU', 'Guru'], ['TU', 'TU'], ['ADMIN', 'Admin'], ['SISWA', 'Siswa']]
+const EMAIL_RE = /^[a-z0-9._+-]{1,64}@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/
 const PERMS = [['siswa', 'Kelola data siswa'], ['kelas', 'Kelola kelas'], ['presensi', 'Kelola presensi & hari libur']]
 
 function UserForm({ user, onClose, onSaved }) {
@@ -23,7 +24,9 @@ function UserForm({ user, onClose, onSaved }) {
         const { error } = await supabase.from('kedip_profiles').update({ full_name: f.full_name.trim(), nip: f.nip || null, phone: f.phone || null, permissions: f.role === 'TU' ? f.permissions : [], role: f.role }).eq('id', user.id)
         if (error) throw error
       } else {
-        const r = await callFunction('admin-users', { action: 'create', ...f, username: f.username.trim().toLowerCase() })
+        const uname = f.username.trim().toLowerCase()
+        if (f.role !== 'SISWA' && !EMAIL_RE.test(uname)) throw new Error('Username harus berupa alamat email, contoh: nama@gmail.com')
+        const r = await callFunction('admin-users', { action: 'create', ...f, username: uname })
         uid = r?.id || r?.user?.id || r?.user_id || null
       }
       if (file && uid) {
@@ -37,7 +40,7 @@ function UserForm({ user, onClose, onSaved }) {
     <Modal title={user ? 'Edit Akun' : 'Tambah Akun'} onClose={onClose} footer={<><button className="btn-secondary" onClick={onClose}>Batal</button><button className="btn-primary" disabled={busy} onClick={save}>{busy && <Spinner />} Simpan</button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Nama lengkap *"><input className="input" value={f.full_name} onChange={(e) => set('full_name', e.target.value)} /></Field>
-        <Field label="Username *" hint="Huruf kecil, angka, titik, strip"><input className="input" disabled={!!user} value={f.username} onChange={(e) => set('username', e.target.value.toLowerCase())} autoCapitalize="none" /></Field>
+        <Field label={user ? 'Username' : 'Email Gmail (jadi username login) *'} hint={user ? undefined : 'Contoh: nama@gmail.com. Huruf besar/kecil bebas, sama seperti Gmail.'}><input className="input" type={user ? 'text' : 'email'} inputMode="email" disabled={!!user} value={f.username} onChange={(e) => set('username', e.target.value)} autoCapitalize="none" autoComplete="off" spellCheck={false} /></Field>
         <Field label="Peran"><select className="input" value={f.role} disabled={!!user && user.role === 'SISWA'} onChange={(e) => set('role', e.target.value)}>{ROLES.filter(([k]) => user || k !== 'SISWA').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         {!user && <Field label="Password awal *" hint="Minimal 8 karakter"><input className="input" type="text" value={f.password} onChange={(e) => set('password', e.target.value)} autoComplete="off" /></Field>}
         <Field label="NIP"><input className="input" value={f.nip} onChange={(e) => set('nip', e.target.value)} /></Field>
