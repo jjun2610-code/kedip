@@ -116,7 +116,7 @@ export function refineAlpha(alpha, w, h, face /* di koordinat kanvas hasil crop,
     const t = Math.min(1, Math.max(0, (a - 0.3) / 0.5)) // di bawah 0,30 -> 0 ; di atas 0,80 -> 1
     soft[i] = t * t * (3 - 2 * t); bin[i] = soft[i] >= 0.5 ? 1 : 0
   }
-  const cx = face ? face.x + face.w / 2 : 0, cy = face ? face.y + face.h / 2 + face.h * 0.04 : 0, rx = face ? face.w * 0.24 : 0, ry = face ? face.h * 0.27 : 0
+  const cx = face ? face.x + face.w / 2 : 0, cy = face ? face.y + face.h * 0.44 : 0, rx = face ? face.w * 0.16 : 0, ry = face ? face.h * 0.17 : 0
   const inCore = (x, y) => { const dx = (x - cx) / rx, dy = (y - cy) / ry; return dx * dx + dy * dy <= 1 }
   if (face) for (let y = Math.max(0, Math.floor(cy - ry)); y <= Math.min(h - 1, Math.ceil(cy + ry)); y++) for (let x = Math.max(0, Math.floor(cx - rx)); x <= Math.min(w - 1, Math.ceil(cx + rx)); x++) if (inCore(x, y)) bin[y * w + x] = 1
   const clean = cleanMask(bin, w, h, face ? { x: cx, y: cy } : null)

@@ -51,6 +51,10 @@ test('refineAlpha: inti wajah utuh, latar di samping kotak wajah tidak ikut, ber
   assert.equal(out[35 * w + 27], 0, 'sudut kotak wajah di luar orang tidak dipaksa')
   assert.equal(out[100 * w + 50], 255, 'badan tetap utuh')
   assert.ok(out[100 * w + 20] < 255, 'tepi dikikis/dihaluskan')
+  // leher/rahang yang menyempit: latar di samping bawah inti wajah tidak boleh ikut terpaksa tampil
+  const b = new Uint8ClampedArray(w * h); for (let y = 40; y < 120; y++) for (let x = 45; x < 55; x++) b[y * w + x] = 255
+  const o2 = refineAlpha(b, w, h, face)
+  assert.equal(o2[60 * w + 42], 0, 'latar di sisi rahang tidak dipaksa'); assert.equal(o2[52 * w + 50], 255, 'inti tetap utuh')
   assert.equal(refineAlpha(new Uint8ClampedArray(100), 10, 10, null).every((v) => v === 0), true)
 })
 test('maskLooksBad menandai mask kosong/penuh', () => {
