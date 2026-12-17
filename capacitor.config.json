@@ -1,5 +1,5 @@
 {
-  "appId": "id.sch.sdntanjungbaru.kedip",
+  "appId": "app.vercel.kedippresensi",
   "appName": "KEDIP",
   "webDir": "dist",
   "server": {

@@ -21,7 +21,11 @@ const must = (cond, msg) => { if (!cond) throw new Error('Overlay gagal: ' + msg
 
 // 1. Java
 mkdirSync(pkgDir, { recursive: true })
-for (const f of readdirSync(join(root, 'android-overlay/java'))) copyFileSync(join(root, 'android-overlay/java', f), join(pkgDir, f))
+// nama paket pada file Java selalu mengikuti appId di capacitor.config.json
+for (const f of readdirSync(join(root, 'android-overlay/java'))) {
+  const src = readFileSync(join(root, 'android-overlay/java', f), 'utf8').replace(/^package\s+[\w.]+;/m, `package ${cfg.appId};`)
+  writeFileSync(join(pkgDir, f), src)
+}
 
 // 2. build.gradle: versi + penandatanganan
 const gradlePath = join(app, 'build.gradle')
