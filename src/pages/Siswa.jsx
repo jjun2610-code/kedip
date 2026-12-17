@@ -2,13 +2,14 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { Plus, Search, Upload, Download, FileSpreadsheet, QrCode, CreditCard, Pencil, Trash2, Power, Camera, Radio, Printer } from 'lucide-react'
-import { supabase, errMsg, callFunction, driveUpload, driveDelete } from '../lib/supabase'
+import { supabase, errMsg, callFunction, driveUpload, driveDelete, studentPhotoExtras, downloadDriveFile } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { qrLink } from '../lib/qr'
 import { useClasses, fetchAll } from '../lib/hooks'
 import { compressImage, normalizeWa, chunk } from '../lib/utils'
 import { readSheet, mapStudentRows, writeXlsx, downloadStudentTemplate, downloadStudentTemplateCsv, parseTanggal } from '../lib/excel'
 import PhotoPicker from '../components/PhotoPicker'
+import { savePasfoto } from '../lib/pasfoto'
 import { PageTitle, Loading, ErrorBox, Empty, Avatar, Modal, Field, Pager, Confirm, useToast, Spinner } from '../components/ui'
 
 const PAGE = 25
@@ -28,6 +29,9 @@ function StudentForm({ student, classes, onClose, onSaved }) {
   }))
   const [busy, setBusy] = useState(false)
   const [file, setFile] = useState(null)
+  const [extras, setExtras] = useState({})
+  useEffect(() => { if (student?.id) studentPhotoExtras(student.id).then(setExtras).catch(() => {}) }, [student?.id])
+  const dl = (kind, name) => downloadDriveFile(extras[kind], `${name}-${(student.nisn || student.id).toString().slice(0, 20)}.${kind === 'FOTO_SISWA_PNG' ? 'png' : 'jpg'}`).catch((e) => toast.error(errMsg(e)))
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
 
   const save = async () => {
@@ -57,7 +61,10 @@ function StudentForm({ student, classes, onClose, onSaved }) {
       let note = '', photoFail = false
       if (file) {
         // Foto disimpan di Google Drive (privat) lewat Edge Function; data siswa sudah tersimpan lebih dulu
-        try { const { blob } = await compressImage(file); await driveUpload('FOTO_SISWA', id, blob) }
+        try {
+          if (file.pasfoto) await savePasfoto(id, file.pasfoto, driveUpload) // asli + PNG transparan + merah (ID siswa terikat)
+          else { const { blob } = await compressImage(file); await driveUpload('FOTO_SISWA', id, blob) }
+        }
         catch (e) { photoFail = true; note += ` PERINGATAN: data tersimpan, tetapi foto gagal diunggah: ${errMsg(e)}` }
       }
       if (role === 'ADMIN' && !student && row.nisn) {
@@ -80,7 +87,8 @@ function StudentForm({ student, classes, onClose, onSaved }) {
         <Field label="Tanggal lahir"><input type="date" className="input" min="1990-01-01" max={new Date().toISOString().slice(0, 10)} value={f.birth_date} onChange={(e) => set('birth_date', e.target.value)} /></Field>
         <Field label="UID RFID" hint="Tempelkan kartu pada alat RFID USB di kolom ini, atau ketik UID"><input className="input font-mono" value={f.rfid_uid} onChange={(e) => set('rfid_uid', e.target.value.toUpperCase())} autoCapitalize="characters" /></Field>
         <div className="sm:col-span-2"><Field label="Alamat"><textarea className="input" rows={2} value={f.address} onChange={(e) => set('address', e.target.value)} /></Field></div>
-        <div className="sm:col-span-2"><span className="label">Foto (dikompres otomatis)</span><PhotoPicker value={file} onChange={setFile} disabled={busy} /><span className="mt-1 block text-xs text-slate-500">Ambil dari kamera atau galeri, potong, lalu diperkecil otomatis sebelum diunggah</span></div>
+        <div className="sm:col-span-2"><span className="label">Foto (dikompres otomatis)</span><PhotoPicker value={file} onChange={setFile} disabled={busy} pasfoto /><span className="mt-1 block text-xs text-slate-500">Ambil dari kamera atau galeri. Otomatis: deteksi wajah, potong 3:4, latar merah, dan PNG transparan (pratinjau sebelum disimpan)</span>
+          {student && (extras.FOTO_SISWA_PNG || extras.FOTO_SISWA_ASLI) && <span className="mt-1 flex flex-wrap gap-3 text-xs">{extras.FOTO_SISWA_PNG && <button type="button" className="font-semibold text-brand-700 underline" onClick={() => dl('FOTO_SISWA_PNG', 'png-transparan')}>Unduh PNG transparan</button>}{extras.FOTO_SISWA_ASLI && <button type="button" className="font-semibold text-brand-700 underline" onClick={() => dl('FOTO_SISWA_ASLI', 'foto-asli')}>Unduh foto asli</button>}</span>}</div>
       </div>
     </Modal>
   )
@@ -247,7 +255,9 @@ export default function Siswa() {
   }
   const doDelete = async () => {
     setBusy(true)
+    const extra = Object.values(await studentPhotoExtras(del.id).catch(() => ({}))) // foto asli & PNG ikut dibersihkan
     const { error } = await supabase.from('kedip_students').delete().eq('id', del.id)
+    if (!error) for (const fid of extra) await driveDelete(fid).catch(() => {})
     if (!error && del.photo_path) await supabase.storage.from('kedip-photos').remove([del.photo_path])
     if (!error && del.photo_file_id) await driveDelete(del.photo_file_id).catch(() => {}) // best-effort
     setBusy(false); setDel(null)

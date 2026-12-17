@@ -90,13 +90,34 @@ test('struktur folder dibuat sekali dan dipakai ulang', async () => {
   assert.deepEqual(Object.keys(w.folders).sort(), ['DATA_SISWA', 'ROOT'])
   assert.equal([...w.fd.files.values()].filter((f) => f.folder).length, 2)
 })
-test('mengganti foto: yang lama dinonaktifkan dan dibuang ke tempat sampah Drive, penunjuk diperbarui', async () => {
+test('mengganti foto siswa: yang lama dinonaktifkan tetapi TETAP ada di Drive (riwayat), penunjuk diperbarui', async () => {
   const w = world(); const a = await up(w.p, 'admin', 'FOTO_SISWA', S1); const b = await up(w.p, 'waliA', 'FOTO_SISWA', S1, JPEG(900))
   assert.equal(b.status, 200)
   assert.ok(w.files.get(a.body.file.id).deleted_at); assert.equal(w.files.get(b.body.file.id).deleted_at, null)
   assert.equal(w.ptr['FOTO_SISWA' + S1], b.body.file.id)
-  assert.equal(w.fd.calls.trash.length, 1)
+  assert.equal(w.fd.calls.trash.length, 0, 'foto siswa lama tidak boleh dihapus dari Drive')
   assert.equal((await getFile(w.p, 'admin', a.body.file.id, null)).status, 404)
+})
+const PNG = (n = 3000) => { const b = new Uint8Array(n); b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]); return b }
+test('pasfoto: asli + merah + PNG transparan terhubung ke ID siswa yang sama dan tidak tertukar', async () => {
+  const w = world()
+  const asli = await up(w.p, 'waliA', 'FOTO_SISWA_ASLI', S1, JPEG(4000)); const png = await up(w.p, 'waliA', 'FOTO_SISWA_PNG', S1, PNG()); const red = await up(w.p, 'waliA', 'FOTO_SISWA', S1)
+  for (const r of [asli, png, red]) assert.equal(r.status, 200)
+  const rows = [...w.files.values()].filter((f) => f.owner_id === S1 && !f.deleted_at)
+  assert.deepEqual(rows.map((f) => f.kind).sort(), ['FOTO_SISWA', 'FOTO_SISWA_ASLI', 'FOTO_SISWA_PNG'])
+  assert.equal(w.ptr['FOTO_SISWA' + S1], red.body.file.id, 'penunjuk kartu = foto merah')
+  // (port nyata index.ts hanya memperbarui kedip_students.photo_file_id untuk kind FOTO_SISWA)
+  // siswa lain tidak tersentuh
+  assert.equal([...w.files.values()].filter((f) => f.owner_id === S2).length, 0)
+  // kelas lain tidak boleh menulis untuk siswa ini
+  for (const k of ['FOTO_SISWA_ASLI', 'FOTO_SISWA_PNG', 'FOTO_SISWA']) assert.equal((await up(w.p, 'guruB', k, S1, k === 'FOTO_SISWA_PNG' ? PNG() : JPEG())).status, 403, k)
+  // siswa hanya melihat miliknya
+  assert.equal((await getFile(w.p, 'siswa1', png.body.file.id, null)).status, 200)
+  assert.equal((await getFile(w.p, 'siswa2', png.body.file.id, null)).status, 404)
+  // PNG transparan wajib PNG; berkas lain ditolak
+  assert.equal((await up(w.p, 'admin', 'FOTO_SISWA_PNG', S1, JPEG())).status, 415)
+  // mengganti asli/PNG tidak membuang yang lama dari Drive
+  const before = w.fd.calls.trash.length; await up(w.p, 'admin', 'FOTO_SISWA_PNG', S1, PNG(3500)); assert.equal(w.fd.calls.trash.length, before)
 })
 test('KEGAGALAN database saat mengganti: foto lama pulih, unggahan baru dibuang', async () => {
   const w = world(); const a = await up(w.p, 'admin', 'FOTO_SISWA', S1)

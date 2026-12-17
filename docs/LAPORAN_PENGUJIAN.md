@@ -87,3 +87,12 @@ Catatan: data pada uji ini tiruan, jadi uji ini tidak membuktikan pengambilan da
 - **M2/M3** foto Drive: cache persisten (Cache API) + memori, dikosongkan saat keluar; guru boleh *membaca* foto semua siswa (menulis tetap wali kelas). Perubahan Edge Function `drive-files` perlu deploy setelah disetujui.
 - **M4** dependensi: jspdf 4.2.1, jspdf-autotable 5.0.9, react-router-dom 7.18.7. PDF rekap/buku/kredensial/kartu/lembar, Excel tulis/baca, rute `/login` dan `/q` diuji. `write-excel-file` tetap 2.3.10 (naik ke 4.x butuh migrasi API; sisa temuan moderate hanya pada paket Node `archiver` yang tidak ikut bundel browser, sudah diperiksa).
 - **M5** header: CSP ketat + `X-Frame-Options: DENY` di `vercel.json`; diuji pada build produksi (halaman login dan `/q`, worker blob) tanpa pelanggaran CSP.
+
+## Pasfoto otomatis (branch `feat/foto-pasfoto`, belum di-deploy)
+
+Dikembangkan pada menu yang ada: **Foto Cepat** dan pemilih foto di form **Data Siswa** (tanpa menu baru).
+- Alur: kamera/galeri -> deteksi wajah (blazeface) -> crop 3:4 (tinggi bingkai 2,25x tinggi wajah) -> hapus background (RVM, cadangan selfie) -> latar merah #FF0000 + PNG transparan -> pratinjau (merah/PNG/asli, geser & zoom) -> simpan. Berjalan di peramban (gratis), model dihosting sendiri di `/models/human` (5 MB, tanpa CDN). Wajah tidak diubah: model hanya membuat mask alpha, piksel RGB asli dipertahankan; elips di wajah selalu dipaksa utuh.
+- Penyimpanan (Drive privat + metadata `kedip_files`, terhubung lewat `owner_id` = ID siswa): `FOTO_SISWA_ASLI`, `FOTO_SISWA_PNG`, dan `FOTO_SISWA` (merah, ditunjuk `kedip_students.photo_file_id` sehingga kartu/avatar otomatis memakainya). Foto lama TIDAK dihapus dari Drive saat diganti (baris lama diberi `deleted_at` sebagai riwayat).
+- Migrasi 020 (aditif; rollback `supabase/rollback/020_down.sql`; diuji dalam transaksi yang dibatalkan).
+- Pengujian: 59 tes Node (geometri crop, pemilihan wajah, mask, urutan & pengikatan ID siswa, kegagalan sebagian, otorisasi jenis baru, PNG wajib PNG); E2E Playwright pada build produksi + CSP dengan backend ditiru: galeri dan kamera langsung (webcam palsu) -> 3 unggahan benar (kind, ID siswa, jenis berkas), siswa berikutnya tidak tertukar, tanpa pelanggaran CSP; alur form Siswa (Tambah) juga.
+- BELUM terverifikasi: kualitas deteksi wajah/mask pada foto wajah NYATA (tidak ada foto wajah untuk uji; uji memakai gambar sintetis) dan kecepatan di HP asli.

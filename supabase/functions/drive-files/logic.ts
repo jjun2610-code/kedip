@@ -3,9 +3,14 @@ import { sha256Hex } from "./drive.ts";
 
 export const PHOTO_MAX = 300 * 1024;
 export const ASSET_MAX = 2 * 1024 * 1024;
-export type Kind = "FOTO_SISWA" | "FOTO_GURU" | "LOGO" | "TEMPLATE_KARTU" | "TANDA_TANGAN" | "STEMPEL";
-export const KIND_INFO: Record<Kind, { owner: "STUDENT" | "PROFILE" | "SCHOOL"; folder: string; max: number }> = {
-  FOTO_SISWA: { owner: "STUDENT", folder: "DATA_SISWA", max: PHOTO_MAX },
+export type Kind = "FOTO_SISWA" | "FOTO_SISWA_ASLI" | "FOTO_SISWA_PNG" | "FOTO_GURU" | "LOGO" | "TEMPLATE_KARTU" | "TANDA_TANGAN" | "STEMPEL";
+export const KIND_INFO: Record<Kind, { owner: "STUDENT" | "PROFILE" | "SCHOOL"; folder: string; max: number; mimes?: string[]; keepOld?: boolean }> = {
+  // FOTO_SISWA = pasfoto latar merah; dipakai kartu/avatar lewat kedip_students.photo_file_id.
+  // FOTO_SISWA_ASLI (foto asli) dan FOTO_SISWA_PNG (latar transparan) hanya terhubung lewat owner_id = ID siswa.
+  // keepOld: berkas lama TIDAK dibuang dari Drive saat diganti (baris lama hanya diberi deleted_at = riwayat).
+  FOTO_SISWA: { owner: "STUDENT", folder: "DATA_SISWA", max: PHOTO_MAX, keepOld: true },
+  FOTO_SISWA_ASLI: { owner: "STUDENT", folder: "DATA_SISWA", max: ASSET_MAX, keepOld: true },
+  FOTO_SISWA_PNG: { owner: "STUDENT", folder: "DATA_SISWA", max: ASSET_MAX, mimes: ["image/png"], keepOld: true },
   FOTO_GURU: { owner: "PROFILE", folder: "DATA_GURU", max: PHOTO_MAX },
   LOGO: { owner: "SCHOOL", folder: "LOGO_SEKOLAH", max: ASSET_MAX },
   TEMPLATE_KARTU: { owner: "SCHOOL", folder: "TEMPLATE_KARTU", max: ASSET_MAX },
@@ -93,6 +98,7 @@ export async function uploadFile(p: Ports, token: string, input: { kind?: string
   if (bytes.length > info.max) return err(413, `Ukuran maksimal ${Math.round(info.max / 1024)} KB`);
   const mime = sniff(bytes);
   if (!mime) return err(415, "Hanya JPEG, PNG, atau WebP");
+  if (info.mimes && !info.mimes.includes(mime)) return err(415, "Jenis gambar tidak sesuai untuk berkas ini");
   const hash = await sha256Hex(bytes);
   const folder = await folderId(p, info.folder);
   const name = `${kind}_${ownerId ?? "sekolah"}_${Date.now()}.${EXT[mime]}`;
@@ -111,7 +117,7 @@ export async function uploadFile(p: Ports, token: string, input: { kind?: string
     await p.drive.trash(up.id).catch(() => {});
     return err(500, "Gagal menyimpan metadata foto; perubahan dibatalkan");
   }
-  if (old) await p.drive.trash(old.drive_file_id).catch(() => {});
+  if (old && !info.keepOld) await p.drive.trash(old.drive_file_id).catch(() => {});
   await p.log({ user_id: a.id, action: old ? "FILE_REPLACE" : "FILE_UPLOAD", entity_id: created.id, detail: { kind, owner_id: ownerId, size: bytes.length } }).catch(() => {});
   return { status: 200, body: { ok: true, file: { id: created.id, kind, mime, size_bytes: bytes.length } } };
 }
