@@ -62,7 +62,7 @@ jobs:
           APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort | tail -n1)
           "$APKSIGNER" verify --print-certs "$SRC"
           "$AAPT" dump badging "$SRC" | head -n1 | tee badge.txt
-          grep -q "name='id.sch.sdntanjungbaru.kedip'" badge.txt
+          grep -q "name='app.vercel.kedippresensi'" badge.txt
           grep -q "versionCode='$CODE'" badge.txt
           OUT="kedip-$VER.apk"
           cp "$SRC" "$OUT"

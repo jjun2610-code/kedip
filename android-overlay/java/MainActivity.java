@@ -1,4 +1,4 @@
-package id.sch.sdntanjungbaru.kedip;
+package app.vercel.kedippresensi;
 
 import android.os.Bundle;
 

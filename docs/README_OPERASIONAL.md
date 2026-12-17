@@ -1,6 +1,6 @@
 # KEDIP - Panduan Operasional
 
-Stack: React+Vite+Tailwind+Lucide, Supabase (proyek `hpdbzayvfccuqmolpwxu`, tabel berawalan `kedip_`), Capacitor Android, GitHub (jjun2610-code/kedip), Vercel (proyek `kedip-sdntb`, https://kedip-sdntb.vercel.app).
+Stack: React+Vite+Tailwind+Lucide, Supabase (proyek `hpdbzayvfccuqmolpwxu`, tabel berawalan `kedip_`), Capacitor Android, GitHub (jjun2610-code/kedip), Vercel (proyek `kedip-sdntb`, alamat utama https://kedip-presensi.vercel.app; alamat lama https://kedip-sdntb.vercel.app tetap aktif agar QR pada kartu lama tetap berfungsi).
 
 ## Login awal
 Username `admin`. Kata sandi awal diserahkan terpisah; **ganti segera** setelah login pertama.
@@ -10,10 +10,10 @@ Username `admin`. Kata sandi awal diserahkan terpisah; **ganti segera** setelah 
 - `src`: aplikasi web. `android-overlay` + `scripts/android-overlay.mjs`: kustomisasi Android. `.github/workflows`: `ci.yml`, `release.yml`.
 
 ## Rilis APK
-1. Tambahkan secrets GitHub: `KEDIP_KEYSTORE_BASE64`, `KEDIP_KEYSTORE_PASSWORD`, `KEDIP_KEY_ALIAS`, `KEDIP_KEY_PASSWORD`; dan variable `KEDIP_WEB_URL=https://kedip-sdntb.vercel.app`.
+1. Tambahkan secrets GitHub: `KEDIP_KEYSTORE_BASE64`, `KEDIP_KEYSTORE_PASSWORD`, `KEDIP_KEY_ALIAS`, `KEDIP_KEY_PASSWORD`; dan variable `KEDIP_WEB_URL=https://kedip-presensi.vercel.app`.
 2. Naikkan `version` di `package.json`, `latestVersion` dan `apkVersion` di `public/version.json`, serta `apkVersionCode` (harus lebih tinggi dari rilis sebelumnya). `npm test` memeriksa konsistensi.
 3. Actions > Release APK > Run workflow. Workflow menguji, membangun APK bertanda tangan, memverifikasi package/versionCode/tanda tangan, membuat GitHub Release, lalu memperbarui `version.json` (URL, SHA-256, ukuran) di main, yang memicu deploy Vercel.
-4. **Jangan pernah mengganti keystore atau applicationId** (`id.sch.sdntanjungbaru.kedip`); jika keystore hilang, APK tidak dapat diperbarui.
+4. **Jangan pernah mengganti keystore atau applicationId** (`app.vercel.kedippresensi`; sebelumnya `id.sch.sdntanjungbaru.kedip`. Aplikasi versi lama dengan ID itu tidak dapat diperbarui otomatis: copot lalu pasang APK baru); jika keystore hilang, APK tidak dapat diperbarui.
 
 ## Sistem pembaruan
 - Frontend: APK memuat web dari Vercel, jadi pembaruan web tidak perlu instal ulang.
@@ -51,7 +51,7 @@ Password yang diubah langsung di Auth (mis. PUT /auth/v1/user) menghapus tanda b
 Disarankan: matikan "Allow new users to sign up" di Supabase (Authentication > Sign In / Providers).
 
 ## Login siswa lewat QR (H2)
-- QR di kartu berisi tautan `https://kedip-sdntb.vercel.app/q#<qr_id>`. Memindai dengan kamera HP apa saja membuka halaman `/q`, yang menukar kode dengan sesi lewat Edge Function `qr-login` lalu masuk ke dashboard siswa itu sendiri. Bagian setelah `#` tidak dikirim ke server web.
+- QR di kartu berisi tautan `https://kedip-presensi.vercel.app/q#<qr_id>` (kartu lama berisi `https://kedip-sdntb.vercel.app/q#<qr_id>` dan tetap berfungsi). Memindai dengan kamera HP apa saja membuka halaman `/q`, yang menukar kode dengan sesi lewat Edge Function `qr-login` lalu masuk ke dashboard siswa itu sendiri. Bagian setelah `#` tidak dikirim ke server web.
 - Tidak ada password atau token di dalam QR. Presensi memakai jalur terpisah (`kedip_scan`); memindai di mesin presensi tidak membuat login dan sebaliknya.
 - `qr_id` tidak berubah. Kartu lama (`KEDIP:<id>`) tetap sah untuk presensi, tetapi tidak bisa dibuka kamera biasa; cetak ulang dari menu Kartu.
 - Siswa yang password-nya masih NISN tetap bisa masuk lewat QR, lalu aplikasi memaksa ganti password (password lama = NISN, tertera di kartu).

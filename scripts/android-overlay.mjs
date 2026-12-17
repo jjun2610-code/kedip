@@ -21,7 +21,11 @@ const must = (cond, msg) => { if (!cond) throw new Error('Overlay gagal: ' + msg
 
 // 1. Java
 mkdirSync(pkgDir, { recursive: true })
-for (const f of readdirSync(join(root, 'android-overlay/java'))) copyFileSync(join(root, 'android-overlay/java', f), join(pkgDir, f))
+// nama paket pada file Java selalu mengikuti appId di capacitor.config.json
+for (const f of readdirSync(join(root, 'android-overlay/java'))) {
+  const src = readFileSync(join(root, 'android-overlay/java', f), 'utf8').replace(/^package\s+[\w.]+;/m, `package ${cfg.appId};`)
+  writeFileSync(join(pkgDir, f), src)
+}
 
 // 2. build.gradle: versi + penandatanganan
 const gradlePath = join(app, 'build.gradle')
@@ -63,29 +67,30 @@ if (!mf.includes('android.permission.CAMERA')) {
 writeFileSync(mfPath, mf)
 
 // 4. Warna latar ikon adaptif
-writeFileSync(join(main, 'res/values/ic_launcher_background.xml'), '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#1565b8</color>\n</resources>\n')
+writeFileSync(join(main, 'res/values/ic_launcher_background.xml'), '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#FFFFFF</color>\n</resources>\n')
 
-// 5. Ikon & splash dari public/icon.svg
-const svg = readFileSync(join(root, 'public/icon.svg'))
+// 5. Ikon & splash dari logo K (public/icon-512.png, icon-maskable-512.png, logo-k.png)
+const iconPng = readFileSync(join(root, 'public/icon-512.png'))
+const fgPng = readFileSync(join(root, 'public/icon-maskable-512.png'))
+const kPng = readFileSync(join(root, 'public/logo-k.png'))
 const sizes = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 }
 for (const [d, s] of Object.entries(sizes)) {
   const dir = join(main, `res/mipmap-${d}`)
-  const icon = await sharp(svg, { density: 384 }).resize(s, s).png().toBuffer()
+  const icon = await sharp(iconPng).resize(s, s).png().toBuffer()
   writeFileSync(join(dir, 'ic_launcher.png'), icon)
   const mask = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}"><circle cx="${s / 2}" cy="${s / 2}" r="${s / 2}"/></svg>`)
   writeFileSync(join(dir, 'ic_launcher_round.png'), await sharp(icon).composite([{ input: mask, blend: 'dest-in' }]).png().toBuffer())
   const fs = Math.round(s * 2.25) // lapisan depan 108dp
-  const inner = Math.round(fs * 0.62)
-  const glyph = await sharp(svg, { density: 384 }).resize(inner, inner).png().toBuffer()
-  writeFileSync(join(dir, 'ic_launcher_foreground.png'), await sharp({ create: { width: fs, height: fs, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: glyph, gravity: 'center' }]).png().toBuffer())
+  // lapisan depan: K pada kanvas putih dengan zona aman (maskable), selaras dengan latar adaptif putih
+  writeFileSync(join(dir, 'ic_launcher_foreground.png'), await sharp(fgPng).resize(fs, fs).png().toBuffer())
 }
 const splashDirs = readdirSync(join(main, 'res')).filter((d) => d.startsWith('drawable') && existsSync(join(main, 'res', d, 'splash.png')))
 for (const d of splashDirs) {
   const p = join(main, 'res', d, 'splash.png')
   const { width, height } = await sharp(p).metadata()
   const logo = Math.round(Math.min(width, height) * 0.28)
-  const glyph = await sharp(svg, { density: 384 }).resize(logo, logo).png().toBuffer()
-  const buf = await sharp({ create: { width, height, channels: 4, background: '#1565b8' } }).composite([{ input: glyph, gravity: 'center' }]).png().toBuffer()
+  const glyph = await sharp(kPng).resize(logo, logo).png().toBuffer()
+  const buf = await sharp({ create: { width, height, channels: 4, background: '#ffffff' } }).composite([{ input: glyph, gravity: 'center' }]).png().toBuffer()
   writeFileSync(p, buf)
 }
 

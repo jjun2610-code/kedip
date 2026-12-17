@@ -4,7 +4,6 @@ import { LayoutDashboard, ScanLine, ClipboardCheck, Menu, WifiOff, RefreshCw } f
 import { useAuth } from '../lib/auth'
 import { MENU, MOBILE_MAIN } from '../lib/menu'
 import { cx } from '../lib/utils'
-import { publicUrl } from '../lib/supabase'
 import { useUpdate } from '../lib/useUpdate'
 
 const MOBILE_ICONS = { '/dashboard': LayoutDashboard, '/scan': ScanLine, '/presensi': ClipboardCheck }
@@ -28,14 +27,13 @@ export default function Layout() {
   const hasUpdate = (role !== 'SISWA' && upd.apkUpdate) || upd.webStale
   const isStaff = role !== 'SISWA'
   const mobileMain = isStaff ? items.filter((m) => MOBILE_MAIN.includes(m.to)) : items.filter((m) => ['/portal', '/kartu-saya', '/kalender'].includes(m.to))
-  const logo = publicUrl(settings?.logo_path)
   const fullBleed = loc.pathname === '/scan'
 
   return (
     <div className="flex min-h-full">
       <aside className="no-print hidden w-64 shrink-0 flex-col border-r border-brand-100 bg-white md:flex">
         <div className="flex items-center gap-3 bg-gradient-to-br from-brand-700 to-brand-500 p-4">
-          <img src={logo || '/icon.svg'} alt="" className="h-10 w-10 rounded-xl bg-white object-contain p-0.5" />
+          <img src="/logo-k.png" alt="" className="h-10 w-10 rounded-xl bg-white object-contain p-0.5" />
           <div className="min-w-0"><div className="text-lg font-extrabold leading-tight text-white">KEDIP</div><div className="truncate text-xs text-brand-100">{settings?.school_name}</div></div>
         </div>
         <nav className="flex-1 overflow-y-auto p-3" aria-label="Menu utama">
@@ -54,7 +52,7 @@ export default function Layout() {
         {upd.webStale && <div className="no-print flex flex-wrap items-center justify-center gap-2 bg-brand-700 px-3 py-2 text-sm text-white"><RefreshCw size={16} /> Versi baru KEDIP tersedia. <button className="rounded-lg bg-white/20 px-3 py-1 font-semibold" onClick={() => location.reload()}>Muat ulang</button></div>}
         {upd.forced && role !== 'SISWA' && <div className="no-print bg-red-700 px-3 py-2 text-center text-sm font-semibold text-white">Versi aplikasi terlalu lama. Buka menu Aplikasi HP lalu perbarui aplikasi.</div>}
         <header className="no-print flex items-center gap-2 bg-gradient-to-r from-brand-700 to-brand-500 px-4 py-2 md:hidden" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
-          <img src={logo || '/icon.svg'} alt="" className="h-8 w-8 rounded-lg bg-white object-contain p-0.5" />
+          <img src="/logo-k.png" alt="" className="h-8 w-8 rounded-lg bg-white object-contain p-0.5" />
           <div className="text-base font-extrabold text-white">KEDIP</div>
           <div className="ml-auto truncate text-xs text-brand-50">{profile?.full_name}</div>
         </header>

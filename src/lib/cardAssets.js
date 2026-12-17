@@ -7,7 +7,7 @@ async function logoBlobUrl(path) {
     const u = publicUrl(path); if (!u) throw new Error('none')
     const r = await fetch(u); if (!r.ok) throw new Error('x')
     return URL.createObjectURL(await r.blob())
-  } catch { return '/icon.svg' }
+  } catch { return '/icon-512.png' }
 }
 export function useCardAssets(settings) {
   const [urls, setUrls] = useState(null)
