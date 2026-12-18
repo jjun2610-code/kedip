@@ -11,7 +11,7 @@ const W = 300, H = 400, OUT_W = 720, OUT_H = 960
 
 // pasfoto: bila true, foto diolah otomatis (deteksi wajah, crop 3:4, latar merah + PNG transparan) dan onChange menerima
 // File latar merah dengan properti .pasfoto (berisi asli/merah/PNG). Tanpa pasfoto perilaku lama (potong manual) tetap.
-export default function PhotoPicker({ value, onChange, disabled, pasfoto = false }) {
+export default function PhotoPicker({ value, onChange, onPending, disabled, pasfoto = false }) {
   const camRef = useRef(null), galRef = useRef(null), cvs = useRef(null)
   const [src, setSrc] = useState(null) // ImageBitmap yang sedang dipotong
   const [zoom, setZoom] = useState(1), [px, setPx] = useState(0), [py, setPy] = useState(0)
@@ -60,6 +60,15 @@ export default function PhotoPicker({ value, onChange, disabled, pasfoto = false
     const t = setTimeout(() => commit(src, zoom, px, py), 150)
     return () => clearTimeout(t)
   }, [src, zoom, px, py])
+  // Mode pasfoto: hasil olahan langsung menjadi foto terpilih begitu siap (tanpa harus menekan "Gunakan foto"),
+  // sama seperti mode potong manual. Selama belum siap/belum disetujui, pilihan sebelumnya yang berlaku.
+  useEffect(() => {
+    if (!pasfoto || !raw) return
+    onChange(pack ? packAsFile(pack) : (prevRef.current ?? null))
+  }, [pack, raw, pasfoto]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Beri tahu pemanggil bila foto belum siap, agar tombol Simpan tidak menyimpan data tanpa foto secara diam-diam
+  useEffect(() => { onPending?.(!!(pasfoto && raw && !pack)) }, [pasfoto, raw, pack]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onPending?.(false), []) // eslint-disable-line react-hooks/exhaustive-deps
   const use = () => { if (pasfoto) { if (pack) onChange(packAsFile(pack)); setRaw(null); return } commit(src, zoom, px, py); setSrc(null) }
   const cancel = () => { setSrc(null); setRaw(null); onChange(prevRef.current ?? null) } // batal = kembali ke pilihan sebelumnya
   const reset = () => { onChange(null); setSrc(null); setRaw(null); setErr('') }
@@ -74,9 +83,10 @@ export default function PhotoPicker({ value, onChange, disabled, pasfoto = false
         <div className="space-y-2">
           <PasfotoPanel raw={raw} onResult={setPack} />
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-primary" disabled={!pack} onClick={use} data-testid="gunakan-pasfoto"><Check size={18} /> Gunakan foto</button>
+            <button type="button" className="btn-primary" disabled={!pack} onClick={use} data-testid="gunakan-pasfoto"><Check size={18} /> Foto sudah dipakai, tutup</button>
             <button type="button" className="btn-secondary" onClick={cancel}>Batal</button>
           </div>
+          {pack && <p className="text-xs font-semibold text-emerald-700">Foto ini akan ikut tersimpan saat Anda menekan Simpan.</p>}
         </div>
       ) : src ? (
         <div className="space-y-2">

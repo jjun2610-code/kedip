@@ -29,6 +29,7 @@ function StudentForm({ student, classes, onClose, onSaved }) {
   }))
   const [busy, setBusy] = useState(false)
   const [file, setFile] = useState(null)
+  const [photoPending, setPhotoPending] = useState(false)
   const [extras, setExtras] = useState({})
   useEffect(() => { if (student?.id) studentPhotoExtras(student.id).then(setExtras).catch(() => {}) }, [student?.id])
   const dl = (kind, name) => downloadDriveFile(extras[kind], `${name}-${(student.nisn || student.id).toString().slice(0, 20)}.${kind === 'FOTO_SISWA_PNG' ? 'png' : 'jpg'}`).catch((e) => toast.error(errMsg(e)))
@@ -76,7 +77,7 @@ function StudentForm({ student, classes, onClose, onSaved }) {
     } catch (e) { toast.error(errMsg(e)) } finally { setBusy(false) }
   }
   return (
-    <Modal title={student ? 'Edit Siswa' : 'Tambah Siswa'} onClose={onClose} footer={<><button className="btn-secondary" onClick={onClose}>Batal</button><button className="btn-primary" disabled={busy} onClick={save}>{busy && <Spinner />} Simpan</button></>}>
+    <Modal title={student ? 'Edit Siswa' : 'Tambah Siswa'} onClose={onClose} footer={<><button className="btn-secondary" onClick={onClose}>Batal</button><button className="btn-primary" disabled={busy || photoPending} title={photoPending ? 'Tunggu foto selesai diproses atau tekan Batal pada foto' : undefined} onClick={save}>{busy && <Spinner />} {photoPending ? 'Foto diproses...' : 'Simpan'}</button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Nama lengkap *"><input className="input" value={f.full_name} onChange={(e) => set('full_name', e.target.value)} maxLength={120} /></Field>
         <Field label="NISN"><input className="input" inputMode="numeric" value={f.nisn} onChange={(e) => set('nisn', e.target.value.replace(/\D/g, ''))} maxLength={12} /></Field>
@@ -87,7 +88,7 @@ function StudentForm({ student, classes, onClose, onSaved }) {
         <Field label="Tanggal lahir"><input type="date" className="input" min="1990-01-01" max={new Date().toISOString().slice(0, 10)} value={f.birth_date} onChange={(e) => set('birth_date', e.target.value)} /></Field>
         <Field label="UID RFID" hint="Tempelkan kartu pada alat RFID USB di kolom ini, atau ketik UID"><input className="input font-mono" value={f.rfid_uid} onChange={(e) => set('rfid_uid', e.target.value.toUpperCase())} autoCapitalize="characters" /></Field>
         <div className="sm:col-span-2"><Field label="Alamat"><textarea className="input" rows={2} value={f.address} onChange={(e) => set('address', e.target.value)} /></Field></div>
-        <div className="sm:col-span-2"><span className="label">Foto (dikompres otomatis)</span><PhotoPicker value={file} onChange={setFile} disabled={busy} pasfoto /><span className="mt-1 block text-xs text-slate-500">Ambil dari kamera atau galeri. Otomatis: deteksi wajah, potong 3:4, latar merah, dan PNG transparan (pratinjau sebelum disimpan)</span>
+        <div className="sm:col-span-2"><span className="label">Foto (dikompres otomatis)</span><PhotoPicker value={file} onChange={setFile} onPending={setPhotoPending} disabled={busy} pasfoto /><span className="mt-1 block text-xs text-slate-500">Ambil dari kamera atau galeri. Otomatis: deteksi wajah, potong 3:4, latar merah, dan PNG transparan (pratinjau sebelum disimpan)</span>
           {student && (extras.FOTO_SISWA_PNG || extras.FOTO_SISWA_ASLI) && <span className="mt-1 flex flex-wrap gap-3 text-xs">{extras.FOTO_SISWA_PNG && <button type="button" className="font-semibold text-brand-700 underline" onClick={() => dl('FOTO_SISWA_PNG', 'png-transparan')}>Unduh PNG transparan</button>}{extras.FOTO_SISWA_ASLI && <button type="button" className="font-semibold text-brand-700 underline" onClick={() => dl('FOTO_SISWA_ASLI', 'foto-asli')}>Unduh foto asli</button>}</span>}</div>
       </div>
     </Modal>
