@@ -102,3 +102,10 @@ Dikembangkan pada menu yang ada: **Foto Cepat** dan pemilih foto di form **Data 
 - Pengolahan (deteksi wajah, crop 3:4, latar merah, PNG transparan) dilakukan di Data Siswa → Edit → "Olah foto (latar merah + PNG)", memakai foto asli tersimpan. Foto yang belum diolah diberi catatan "belum diolah".
 - Penghalusan tepi: mask di-blur dua kali (±3,6 px) sebelum dibulatkan, lalu celah latar sempit (≤6 px) di dalam badan ditutup. Dites: lompatan tepi antar-baris ≤3 px pada tepi berundak 6 px; celah 3 px tertutup (≥ 78% buram; sisa merah tidak terlihat).
 - Uji peramban (Supabase tiruan): galeri dan kamera laptop menyimpan ASLI lalu FOTO_SISWA untuk ID siswa yang benar; kamera tetap terbuka sampai siswa terakhir; Edit Siswa → Olah foto menyimpan ASLI, PNG, merah. Belum diuji pada foto asli kamera di produksi.
+
+## Olah foto massal (Foto Cepat)
+- Tombol "Olah foto massal" di halaman Foto Cepat: memproses siswa aktif yang punya foto asli tetapi belum diolah (tanpa PNG, atau PNG lebih lama dari foto asli), satu per satu di perangkat.
+- Hasil disimpan hanya bila 1 wajah terdeteksi dan latar terpisah (mode penuh); selain itu ditandai "Perlu dicek" dan foto tidak diubah. Foto asli tidak diunggah ulang.
+- Diuji (build produksi + CSP, Supabase dimock): siswa berwajah -> PNG + foto merah terunggah ke ID yang benar; tanpa wajah -> "perlu dicek", tidak ada unggahan; gagal ambil foto -> "gagal" + tombol ulangi; siswa yang sudah diolah tidak ikut. Tanpa pelanggaran CSP. Unit test: needsProcessing, savePasfoto tanpa original (69 lulus).
+- Belum diuji: kecepatan di HP asli dan kualitas pada foto kamera sungguhan (hanya gambar sintetis).
+- Perbaikan kecil: studentPhotoExtras kini mengabaikan berkas yang sudah dihapus lunak.

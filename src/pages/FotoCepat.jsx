@@ -4,6 +4,7 @@ import { supabase, errMsg, driveUpload } from '../lib/supabase'
 import { fetchAll, useClasses } from '../lib/hooks'
 import { cx } from '../lib/utils'
 import { savePasfoto, quickPack } from '../lib/pasfoto'
+import OlahMassal from '../components/OlahMassal'
 import CameraCapture, { nativeCameraPreferred, hasWebcam } from '../components/CameraCapture'
 import { PageTitle, Loading, ErrorBox, Empty, Field, useToast } from '../components/ui'
 
@@ -144,6 +145,8 @@ export default function FotoCepat() {
           <p className="text-xs text-slate-500">Foto langsung tersimpan tanpa diedit, jadi sesi memotret tidak terhambat. Latar merah dan PNG transparan dibuat belakangan: Data Siswa, Edit, lalu "Olah foto".</p>
         </div>
       )}
+
+      <div className="mt-3"><OlahMassal /></div>
 
       {jobs.length > 0 && (
         <div className="card mt-3">

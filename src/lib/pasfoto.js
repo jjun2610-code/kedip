@@ -328,7 +328,7 @@ export async function savePasfoto(studentId, pack, upload) {
     done.push(kind)
   }
   try {
-    await put('FOTO_SISWA_ASLI', pack.original)
+    if (pack.original) await put('FOTO_SISWA_ASLI', pack.original) // pengolahan massal tidak mengunggah ulang foto asli
     if (pack.png) await put('FOTO_SISWA_PNG', pack.png)
     await put('FOTO_SISWA', pack.red)
   } catch (e) { e.saved = done; throw e }
@@ -340,4 +340,24 @@ export function packAsFile(pack) {
   const f = new File([pack.red], 'pasfoto.jpg', { type: 'image/jpeg' })
   f.pasfoto = pack
   return f
+}
+
+// Pengolahan massal: dari baris kedip_files AKTIF (owner_id, kind, id, created_at) pilih siswa yang punya foto asli
+// tetapi belum diolah (tidak ada PNG, atau PNG lebih lama dari foto asli). Foto lama tanpa foto asli dilewati.
+export function needsProcessing(rows) {
+  const by = new Map()
+  for (const r of rows || []) {
+    if (r.deleted_at || !r.owner_id) continue
+    if (r.kind !== 'FOTO_SISWA_ASLI' && r.kind !== 'FOTO_SISWA_PNG') continue
+    const o = by.get(r.owner_id) || {}
+    if (!o[r.kind] || String(r.created_at) > String(o[r.kind].created_at)) o[r.kind] = r
+    by.set(r.owner_id, o)
+  }
+  const out = []
+  for (const [studentId, o] of by) {
+    if (!o.FOTO_SISWA_ASLI) continue
+    if (o.FOTO_SISWA_PNG && String(o.FOTO_SISWA_PNG.created_at) >= String(o.FOTO_SISWA_ASLI.created_at)) continue
+    out.push({ studentId, asliId: o.FOTO_SISWA_ASLI.id })
+  }
+  return out
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cleanMask, cropRect, pickFace, refineAlpha, maskStats, maskLooksBad, savePasfoto, OUT_W, OUT_H } from '../../../src/lib/pasfoto.js'
+import { cleanMask, cropRect, pickFace, refineAlpha, maskStats, maskLooksBad, savePasfoto, needsProcessing, OUT_W, OUT_H } from '../../../src/lib/pasfoto.js'
 
 test('crop 3:4: rasio tepat, wajah di tengah horizontal dan ±45% dari atas', () => {
   const face = { x: 800, y: 500, w: 300, h: 380 }
@@ -94,4 +94,24 @@ test('refineAlpha: tepi "anak tangga" dihaluskan dan celah tipis di badan tertut
   for (let y = 80; y < 200; y++) maxJump = Math.max(maxJump, Math.abs(edge(y + 1) - edge(y)))
   assert.ok(maxJump <= 3, 'lompatan tepi antar-baris harus kecil, dapat ' + maxJump)
   for (const y of [90, 110, 130, 150]) for (let x = 100; x < 103; x++) assert.ok(o[y * w + x] > 200, `celah tipis harus tertutup di (${x},${y})`)
+})
+
+test('needsProcessing: hanya siswa dengan foto asli yang belum diolah; PNG lama dianggap belum; terhapus/legacy dilewati', async () => {
+  const r = (owner, kind, id, at, del) => ({ owner_id: owner, kind, id, created_at: at, deleted_at: del || null })
+  const rows = [
+    r('a', 'FOTO_SISWA_ASLI', 'a1', '2026-12-18T01:00:00Z'),                                   // belum diolah
+    r('b', 'FOTO_SISWA_ASLI', 'b1', '2026-12-18T01:00:00Z'), r('b', 'FOTO_SISWA_PNG', 'b2', '2026-12-18T01:00:05Z'), // sudah
+    r('c', 'FOTO_SISWA_ASLI', 'c2', '2026-12-18T05:00:00Z'), r('c', 'FOTO_SISWA_PNG', 'c1', '2026-12-18T01:00:05Z'), // foto diganti, PNG lama
+    r('d', 'FOTO_SISWA_PNG', 'd1', '2026-12-18T01:00:00Z'),                                    // tanpa asli
+    r('e', 'FOTO_SISWA_ASLI', 'e1', '2026-12-18T01:00:00Z', '2026-12-18T02:00:00Z'),           // asli sudah dihapus
+    r('f', 'FOTO_SISWA', 'f1', '2026-12-18T01:00:00Z'),                                        // foto lama saja
+  ]
+  const out = needsProcessing(rows).sort((x, y) => x.studentId.localeCompare(y.studentId))
+  assert.deepEqual(out, [{ studentId: 'a', asliId: 'a1' }, { studentId: 'c', asliId: 'c2' }])
+})
+
+test('savePasfoto: tanpa original (pengolahan massal) tidak mengunggah ulang foto asli', async () => {
+  const kinds = []
+  await savePasfoto('s1', { original: null, png: new Blob(['p']), red: new Blob(['r']) }, async (k) => { kinds.push(k); return { id: 'x', kind: k } })
+  assert.deepEqual(kinds, ['FOTO_SISWA_PNG', 'FOTO_SISWA'])
 })
