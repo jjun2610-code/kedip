@@ -120,10 +120,17 @@ export async function driveDelete(fileId) { return callFunction('drive-files', {
 
 // Berkas pasfoto tambahan siswa (foto asli & PNG transparan). Terhubung lewat owner_id = ID siswa; RLS membatasi pembacaan.
 export async function studentPhotoExtras(studentId) {
-  const { data } = await supabase.from('kedip_files').select('id, kind').eq('owner_id', studentId).in('kind', ['FOTO_SISWA_ASLI', 'FOTO_SISWA_PNG'])
-  const o = {}
-  for (const r of data || []) o[r.kind] = r.id
+  const { data } = await supabase.from('kedip_files').select('id, kind, created_at').eq('owner_id', studentId).in('kind', ['FOTO_SISWA_ASLI', 'FOTO_SISWA_PNG'])
+  const o = { _at: {} }
+  for (const r of data || []) { o[r.kind] = r.id; o._at[r.kind] = r.created_at }
   return o
+}
+// Ambil isi berkas Drive sebagai File (untuk diolah ulang di perangkat)
+export async function driveFileAsFile(fileId, name = 'foto.jpg') {
+  const url = await driveFileUrl(fileId)
+  if (!url) throw new Error('Foto tersimpan tidak dapat diambil')
+  const b = await (await fetch(url)).blob()
+  return new File([b], name, { type: b.type || 'image/jpeg' })
 }
 export async function downloadDriveFile(fileId, filename) {
   const url = await driveFileUrl(fileId)

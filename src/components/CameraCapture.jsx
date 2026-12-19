@@ -8,10 +8,11 @@ export const nativeCameraPreferred = () => {
 }
 export const hasWebcam = () => !!navigator.mediaDevices?.getUserMedia
 
-export default function CameraCapture({ onCapture, onClose, onError }) {
+export default function CameraCapture({ onCapture, onClose, onError, continuous = false, title = '' }) {
   const vid = useRef(null), stream = useRef(null)
   const [facing, setFacing] = useState('user')
   const [ready, setReady] = useState(false)
+  const [flash, setFlash] = useState(false)
 
   useEffect(() => {
     let dead = false
@@ -35,12 +36,21 @@ export default function CameraCapture({ onCapture, onClose, onError }) {
     const g = c.getContext('2d')
     if (facing === 'user') { g.translate(c.width, 0); g.scale(-1, 1) } // pratinjau cermin -> hasil tidak terbalik
     g.drawImage(v, 0, 0)
-    c.toBlob((b) => { if (b) { stream.current?.getTracks().forEach((t) => t.stop()); onCapture(new File([b], 'kamera.jpg', { type: 'image/jpeg' })) } }, 'image/jpeg', 0.92)
+    c.toBlob((b) => {
+      if (!b) return
+      if (continuous) { setFlash(true); setTimeout(() => setFlash(false), 160) } // kamera tetap menyala untuk siswa berikutnya
+      else stream.current?.getTracks().forEach((t) => t.stop())
+      onCapture(new File([b], 'kamera.jpg', { type: 'image/jpeg' }))
+    }, 'image/jpeg', 0.92)
   }
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/85 p-3" role="dialog" aria-label="Kamera" data-testid="kamera-modal">
+      {title && <div className="text-center text-white"><div className="text-xs font-semibold uppercase tracking-wide opacity-70">Memotret</div><div className="text-xl font-bold" data-testid="kamera-nama">{title}</div></div>}
+      <div className="relative w-full max-w-xl">
+      {flash && <div className="pointer-events-none absolute inset-0 z-10 rounded-xl bg-white/70" />}
       <video ref={vid} playsInline muted onLoadedMetadata={() => setReady(true)} className="max-h-[70vh] w-full max-w-xl rounded-xl bg-black object-contain" style={facing === 'user' ? { transform: 'scaleX(-1)' } : undefined} />
+      </div>
       <div className="flex items-center gap-3">
         <button type="button" className="btn-primary !px-6 !py-3" disabled={!ready} onClick={shoot} data-testid="kamera-ambil"><Camera size={20} /> Ambil foto</button>
         <button type="button" className="btn-secondary" onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))} aria-label="Ganti kamera"><SwitchCamera size={18} /></button>

@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { Plus, Search, Upload, Download, FileSpreadsheet, QrCode, CreditCard, Pencil, Trash2, Power, Camera, Radio, Printer } from 'lucide-react'
-import { supabase, errMsg, callFunction, driveUpload, driveDelete, studentPhotoExtras, downloadDriveFile } from '../lib/supabase'
+import { supabase, errMsg, callFunction, driveUpload, driveDelete, studentPhotoExtras, downloadDriveFile, driveFileAsFile } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { qrLink } from '../lib/qr'
 import { useClasses, fetchAll } from '../lib/hooks'
@@ -31,6 +31,14 @@ function StudentForm({ student, classes, onClose, onSaved }) {
   const [file, setFile] = useState(null)
   const [photoPending, setPhotoPending] = useState(false)
   const [extras, setExtras] = useState({})
+  const [editSrc, setEditSrc] = useState(null), [loadingSrc, setLoadingSrc] = useState(false)
+  const srcId = extras.FOTO_SISWA_ASLI || student?.photo_file_id
+  // PNG/merah dianggap sudah diolah bila PNG ada dan tidak lebih lama dari foto asli (foto cepat menyimpan asli saja)
+  const processed = !!extras.FOTO_SISWA_PNG && (!extras.FOTO_SISWA_ASLI || (extras._at?.FOTO_SISWA_PNG ?? '') >= (extras._at?.FOTO_SISWA_ASLI ?? ''))
+  const openEdit = async () => {
+    setLoadingSrc(true)
+    try { setEditSrc(await driveFileAsFile(srcId)) } catch (e) { toast.error(errMsg(e)) } finally { setLoadingSrc(false) }
+  }
   useEffect(() => { if (student?.id) studentPhotoExtras(student.id).then(setExtras).catch(() => {}) }, [student?.id])
   const dl = (kind, name) => downloadDriveFile(extras[kind], `${name}-${(student.nisn || student.id).toString().slice(0, 20)}.${kind === 'FOTO_SISWA_PNG' ? 'png' : 'jpg'}`).catch((e) => toast.error(errMsg(e)))
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
@@ -88,8 +96,14 @@ function StudentForm({ student, classes, onClose, onSaved }) {
         <Field label="Tanggal lahir"><input type="date" className="input" min="1990-01-01" max={new Date().toISOString().slice(0, 10)} value={f.birth_date} onChange={(e) => set('birth_date', e.target.value)} /></Field>
         <Field label="UID RFID" hint="Tempelkan kartu pada alat RFID USB di kolom ini, atau ketik UID"><input className="input font-mono" value={f.rfid_uid} onChange={(e) => set('rfid_uid', e.target.value.toUpperCase())} autoCapitalize="characters" /></Field>
         <div className="sm:col-span-2"><Field label="Alamat"><textarea className="input" rows={2} value={f.address} onChange={(e) => set('address', e.target.value)} /></Field></div>
-        <div className="sm:col-span-2"><span className="label">Foto (dikompres otomatis)</span><PhotoPicker value={file} onChange={setFile} onPending={setPhotoPending} disabled={busy} pasfoto /><span className="mt-1 block text-xs text-slate-500">Ambil dari kamera atau galeri. Otomatis: deteksi wajah, potong 3:4, latar merah, dan PNG transparan (pratinjau sebelum disimpan)</span>
-          {student && (extras.FOTO_SISWA_PNG || extras.FOTO_SISWA_ASLI) && <span className="mt-1 flex flex-wrap gap-3 text-xs">{extras.FOTO_SISWA_PNG && <button type="button" className="font-semibold text-brand-700 underline" onClick={() => dl('FOTO_SISWA_PNG', 'png-transparan')}>Unduh PNG transparan</button>}{extras.FOTO_SISWA_ASLI && <button type="button" className="font-semibold text-brand-700 underline" onClick={() => dl('FOTO_SISWA_ASLI', 'foto-asli')}>Unduh foto asli</button>}</span>}</div>
+        <div className="sm:col-span-2"><span className="label">Foto (dikompres otomatis)</span><PhotoPicker value={file} onChange={setFile} onPending={setPhotoPending} source={editSrc} disabled={busy} pasfoto /><span className="mt-1 block text-xs text-slate-500">Ambil dari kamera atau galeri. Otomatis: deteksi wajah, potong 3:4, latar merah, dan PNG transparan (pratinjau sebelum disimpan)</span>
+          {student && srcId && !file && (
+            <span className="mt-2 flex flex-wrap items-center gap-2">
+              <button type="button" className="btn-secondary !py-1.5" disabled={busy || loadingSrc || photoPending} onClick={openEdit} data-testid="olah-foto">{loadingSrc ? 'Mengambil foto...' : processed ? 'Edit ulang foto tersimpan' : 'Olah foto (latar merah + PNG)'}</button>
+              {!processed && <span className="text-xs font-semibold text-amber-700">Foto ini belum diolah (masih foto asli dari kamera).</span>}
+            </span>
+          )}
+          {student && (extras.FOTO_SISWA_PNG || extras.FOTO_SISWA_ASLI) && <span className="mt-1 flex flex-wrap gap-3 text-xs">{processed && <button type="button" className="font-semibold text-brand-700 underline" onClick={() => dl('FOTO_SISWA_PNG', 'png-transparan')}>Unduh PNG transparan</button>}{extras.FOTO_SISWA_ASLI && <button type="button" className="font-semibold text-brand-700 underline" onClick={() => dl('FOTO_SISWA_ASLI', 'foto-asli')}>Unduh foto asli</button>}</span>}</div>
       </div>
     </Modal>
   )
