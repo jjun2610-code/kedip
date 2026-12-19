@@ -80,6 +80,22 @@ export async function clearPhotoCache() {
   if (hasCacheApi()) { try { await caches.delete(PHOTO_CACHE) } catch { /* abaikan */ } }
 }
 supabase.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') clearPhotoCache() })
+// Isi berkas Drive sebagai Blob (cache persisten dulu, baru Edge Function). Tidak memakai fetch ke blob: URL karena CSP connect-src melarangnya.
+export async function driveFileBlob(fileId) {
+  if (!fileId) return null
+  try {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session) return null
+    let blob = await photoCacheGet(fileId)
+    if (!blob) {
+      const res = await fetch(`${FUNCTIONS_URL}/drive-files?file=${encodeURIComponent(fileId)}`, { headers: { Authorization: `Bearer ${session.access_token}`, apikey: key } })
+      if (!res.ok) return null
+      blob = await res.blob()
+      await photoCachePut(fileId, blob)
+    }
+    return blob
+  } catch { return null }
+}
 export async function driveFileUrl(fileId) {
   if (!fileId) return null
   const hit = driveCache.get(fileId)
@@ -127,9 +143,8 @@ export async function studentPhotoExtras(studentId) {
 }
 // Ambil isi berkas Drive sebagai File (untuk diolah ulang di perangkat)
 export async function driveFileAsFile(fileId, name = 'foto.jpg') {
-  const url = await driveFileUrl(fileId)
-  if (!url) throw new Error('Foto tersimpan tidak dapat diambil')
-  const b = await (await fetch(url)).blob()
+  const b = await driveFileBlob(fileId)
+  if (!b) throw new Error('Foto tersimpan tidak dapat diambil. Periksa koneksi lalu coba lagi.')
   return new File([b], name, { type: b.type || 'image/jpeg' })
 }
 export async function downloadDriveFile(fileId, filename) {
