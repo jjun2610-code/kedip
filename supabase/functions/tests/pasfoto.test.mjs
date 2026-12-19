@@ -81,3 +81,17 @@ test('savePasfoto: kegagalan menghentikan alur, foto utama (kartu) TIDAK berubah
   await assert.rejects(() => savePasfoto('', { original: {}, red: {} }, upload), /ID siswa kosong/)
   await assert.rejects(() => savePasfoto('S-2', { original: {}, red: {} }, async () => ({ id: 'x', kind: 'FOTO_GURU' })), /tidak sesuai/)
 })
+
+test('refineAlpha: tepi "anak tangga" dihaluskan dan celah tipis di badan tertutup', () => {
+  const w = 200, h = 240, a = new Uint8ClampedArray(w * h)
+  // badan: tepi kiri berundak 6 px per 12 baris (mask resolusi rendah)
+  for (let y = 40; y < h; y++) { const x0 = 40 + Math.floor((y - 40) / 12) * 6; for (let x = x0; x < 160; x++) a[y * w + x] = 255 }
+  // celah latar tipis (3 px) dari atas badan sampai tepi bawah (seperti garis merah pada dasi)
+  for (let y = 60; y < h; y++) for (let x = 100; x < 103; x++) a[y * w + x] = 0
+  const o = refineAlpha(a, w, h, null)
+  const edge = (y) => { for (let x = 0; x < w; x++) if (o[y * w + x] > 127) return x; return -1 }
+  let maxJump = 0
+  for (let y = 80; y < 200; y++) maxJump = Math.max(maxJump, Math.abs(edge(y + 1) - edge(y)))
+  assert.ok(maxJump <= 3, 'lompatan tepi antar-baris harus kecil, dapat ' + maxJump)
+  for (const y of [90, 110, 130, 150]) for (let x = 100; x < 103; x++) assert.ok(o[y * w + x] > 200, `celah tipis harus tertutup di (${x},${y})`)
+})

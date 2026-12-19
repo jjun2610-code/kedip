@@ -107,19 +107,60 @@ function erodeBlur(m, w, h, r) {
   return o
 }
 
+// Penghalus: kotak buram terpisah (rata-rata) r piksel, dua kali ~ Gauss. Meratakan "anak tangga" pada tepi mask beresolusi rendah.
+function boxBlur(src, w, h, r) {
+  const tmp = new Float32Array(src.length), out = new Float32Array(src.length), k = 2 * r + 1
+  for (let y = 0; y < h; y++) {
+    const o = y * w; let sum = 0
+    for (let x = -r; x <= r; x++) sum += src[o + Math.min(w - 1, Math.max(0, x))]
+    for (let x = 0; x < w; x++) {
+      tmp[o + x] = sum / k
+      sum += src[o + Math.min(w - 1, x + r + 1)] - src[o + Math.max(0, x - r)]
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let sum = 0
+    for (let y = -r; y <= r; y++) sum += tmp[Math.min(h - 1, Math.max(0, y)) * w + x]
+    for (let y = 0; y < h; y++) {
+      out[y * w + x] = sum / k
+      sum += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x]
+    }
+  }
+  return out
+}
+// Penutupan morfologi (dilasi lalu erosi, kotak r): menutup celah/garis latar sempit (<= 2r piksel) di dalam badan.
+function morphClose(m, w, h, r) {
+  const pass = (src, horiz, wantMax) => {
+    const out = new Uint8Array(src.length)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let v = wantMax ? 0 : 1
+      for (let d = -r; d <= r; d++) {
+        const xx = horiz ? x + d : x, yy = horiz ? y : y + d
+        const a = (xx < 0 || yy < 0 || xx >= w || yy >= h) ? (wantMax ? 0 : 1) : src[yy * w + xx] // luar bingkai: netral
+        if (wantMax ? a : !a) { v = wantMax ? 1 : 0; break }
+      }
+      out[y * w + x] = v
+    }
+    return out
+  }
+  return pass(pass(pass(pass(m, true, true), false, true), true, false), false, false)
+}
+
 // alpha 0..255 (Uint8ClampedArray w*h) -> alpha bersih: smoothstep, buang bercak/lubang, kikis tepi, dan
 // PASTIKAN inti wajah tetap utuh (hanya elips kecil, bukan seluruh kotak deteksi).
 export function refineAlpha(alpha, w, h, face /* di koordinat kanvas hasil crop, atau null */) {
   const n = alpha.length, soft = new Float32Array(n), bin = new Uint8Array(n)
+  const a0 = new Float32Array(n); for (let i = 0; i < n; i++) a0[i] = alpha[i] / 255
+  const sm = boxBlur(boxBlur(a0, w, h, 4), w, h, 4) // haluskan tepi bergerigi sebelum dibulatkan
   for (let i = 0; i < n; i++) {
-    const a = alpha[i] / 255
+    const a = sm[i]
     const t = Math.min(1, Math.max(0, (a - 0.3) / 0.5)) // di bawah 0,30 -> 0 ; di atas 0,80 -> 1
     soft[i] = t * t * (3 - 2 * t); bin[i] = soft[i] >= 0.5 ? 1 : 0
   }
   const cx = face ? face.x + face.w / 2 : 0, cy = face ? face.y + face.h * 0.44 : 0, rx = face ? face.w * 0.16 : 0, ry = face ? face.h * 0.17 : 0
   const inCore = (x, y) => { const dx = (x - cx) / rx, dy = (y - cy) / ry; return dx * dx + dy * dy <= 1 }
   if (face) for (let y = Math.max(0, Math.floor(cy - ry)); y <= Math.min(h - 1, Math.ceil(cy + ry)); y++) for (let x = Math.max(0, Math.floor(cx - rx)); x <= Math.min(w - 1, Math.ceil(cx + rx)); x++) if (inCore(x, y)) bin[y * w + x] = 1
-  const clean = cleanMask(bin, w, h, face ? { x: cx, y: cy } : null)
+  const clean = cleanMask(morphClose(bin, w, h, 3), w, h, face ? { x: cx, y: cy } : null)
   const edge = erodeBlur(clean, w, h, 1)
   const out = new Uint8ClampedArray(n)
   for (let i = 0; i < n; i++) out[i] = Math.round(soft[i] * edge[i] * 255)
@@ -211,6 +252,22 @@ export async function analyze(file) {
     const p = pickFace(r.face); face = p.face; count = p.count
   } catch (e) { engineError = e }
   return { src, original, face, faceCount: count, engineError }
+}
+
+// Simpan-cepat (sesi pemotretan): TANPA deteksi wajah/segmentasi/crop. Hanya menyiapkan foto asli (maks 1600 px) dan
+// foto kartu (maks 960 px, <= 280 KB) apa adanya. Pengolahan latar merah/PNG dilakukan belakangan lewat Edit Siswa.
+export async function quickPack(file) {
+  const bmp = await createImageBitmap(file)
+  const sc = Math.min(1, ORIG_MAX / Math.max(bmp.width, bmp.height))
+  const src = mkCanvas(Math.round(bmp.width * sc), Math.round(bmp.height * sc))
+  src.getContext('2d').drawImage(bmp, 0, 0, src.width, src.height)
+  bmp.close?.()
+  const original = await jpegUnder(src, SIZE_BIG_MAX, 0.9)
+  const sc2 = Math.min(1, 960 / Math.max(src.width, src.height))
+  const card = mkCanvas(Math.round(src.width * sc2), Math.round(src.height * sc2))
+  const g = card.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, card.width, card.height)
+  const red = await jpegUnder(card, SIZE_RED_MAX, 0.9) // berkas utama (penunjuk kartu); belum latar merah sampai diolah
+  return { original, red, png: null, mode: 'quick', warnings: [], faceFound: null }
 }
 
 // Tahap 2: crop 3:4 + hapus background. adj dapat diubah pengguna (zoom/geser) lalu dirender ulang.

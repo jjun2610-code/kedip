@@ -96,3 +96,9 @@ Dikembangkan pada menu yang ada: **Foto Cepat** dan pemilih foto di form **Data 
 - Migrasi 020 (aditif; rollback `supabase/rollback/020_down.sql`; diuji dalam transaksi yang dibatalkan).
 - Pengujian: 59 tes Node (geometri crop, pemilihan wajah, mask, urutan & pengikatan ID siswa, kegagalan sebagian, otorisasi jenis baru, PNG wajib PNG); E2E Playwright pada build produksi + CSP dengan backend ditiru: galeri dan kamera langsung (webcam palsu) -> 3 unggahan benar (kind, ID siswa, jenis berkas), siswa berikutnya tidak tertukar, tanpa pelanggaran CSP; alur form Siswa (Tambah) juga.
 - BELUM terverifikasi: kualitas deteksi wajah/mask pada foto wajah NYATA (tidak ada foto wajah untuk uji; uji memakai gambar sintetis) dan kecepatan di HP asli.
+
+### Foto Cepat: simpan dulu, olah belakangan (18 Des 2026)
+- Sesi memotret tidak lagi menunggu pengolahan: foto dari kamera/galeri langsung disimpan sebagai foto asli (maks 1600 px) + foto kartu (maks 960 px, tanpa potong/edit), lalu layar maju ke siswa berikutnya. Kamera laptop tetap menyala antar siswa (nama siswa tampil di atas kamera). Tersedia "Foto ulang" per siswa.
+- Pengolahan (deteksi wajah, crop 3:4, latar merah, PNG transparan) dilakukan di Data Siswa → Edit → "Olah foto (latar merah + PNG)", memakai foto asli tersimpan. Foto yang belum diolah diberi catatan "belum diolah".
+- Penghalusan tepi: mask di-blur dua kali (±3,6 px) sebelum dibulatkan, lalu celah latar sempit (≤6 px) di dalam badan ditutup. Dites: lompatan tepi antar-baris ≤3 px pada tepi berundak 6 px; celah 3 px tertutup (≥ 78% buram; sisa merah tidak terlihat).
+- Uji peramban (Supabase tiruan): galeri dan kamera laptop menyimpan ASLI lalu FOTO_SISWA untuk ID siswa yang benar; kamera tetap terbuka sampai siswa terakhir; Edit Siswa → Olah foto menyimpan ASLI, PNG, merah. Belum diuji pada foto asli kamera di produksi.

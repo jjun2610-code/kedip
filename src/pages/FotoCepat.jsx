@@ -3,14 +3,13 @@ import { Camera, Check, SkipForward, RotateCcw, CloudUpload, AlertTriangle, Imag
 import { supabase, errMsg, driveUpload } from '../lib/supabase'
 import { fetchAll, useClasses } from '../lib/hooks'
 import { cx } from '../lib/utils'
-import { savePasfoto } from '../lib/pasfoto'
-import PasfotoPanel from '../components/PasfotoPanel'
+import { savePasfoto, quickPack } from '../lib/pasfoto'
 import CameraCapture, { nativeCameraPreferred, hasWebcam } from '../components/CameraCapture'
 import { PageTitle, Loading, ErrorBox, Empty, Field, useToast } from '../components/ui'
 
 // Antrean siswa AKTIF yang belum punya foto, urut: tingkat -> nama kelas -> abjad nama.
-// Alur cepat: Ambil foto -> otomatis: deteksi wajah, crop 3:4, latar merah + PNG transparan -> pratinjau -> "Simpan & berikutnya"
-// (kamera berikutnya langsung terbuka, unggah 3 berkas berjalan di latar). Foto dari galeri juga didukung.
+// Alur cepat (sesi pemotretan): Ambil foto -> LANGSUNG tersimpan (asli + foto kartu), tanpa pengolahan, lalu siswa berikutnya.
+// Pengolahan latar merah + PNG transparan dilakukan belakangan di Data Siswa -> Edit. Foto dari galeri juga didukung.
 const byQueue = (a, b) =>
   (a.kedip_classes?.grade ?? 99) - (b.kedip_classes?.grade ?? 99) ||
   String(a.kedip_classes?.name ?? '~').localeCompare(String(b.kedip_classes?.name ?? '~'), 'id') ||
@@ -24,8 +23,7 @@ export default function FotoCepat() {
   const [cls, setCls] = useState('')
   const [skipped, setSkipped] = useState([]) // id yang dilewati (tetap di antrean, di urutan semula)
   const [pos, setPos] = useState(0)
-  const [shot, setShot] = useState(null) // { raw: File } foto yang sedang diolah
-  const [pack, setPack] = useState(null) // hasil olah siap simpan { original, red, png, ... }
+  const [retake, setRetake] = useState(null) // { id, full_name } siswa yang difoto ulang (di luar antrean)
   const [cam, setCam] = useState(false) // kamera langsung (laptop/tablet)
   const [jobs, setJobs] = useState([]) // { id, name, status: 'antre'|'unggah'|'ok'|'gagal', error, blob }
   const camRef = useRef(null), galRef = useRef(null)
@@ -60,41 +58,38 @@ export default function FotoCepat() {
     runningRef.current = true
     while (queueRef.current.length) {
       const id = queueRef.current.shift()
-      const item = blobsRef.current.get(id) // hasil olah disimpan di ref, bukan state, agar tidak bergantung pada waktu render
+      const item = blobsRef.current.get(id) // berkas foto disimpan di ref, bukan state, agar tidak bergantung pada waktu render
       if (!item) continue
       setJob(id, { status: 'unggah', error: null })
       try {
-        await savePasfoto(item.studentId, item.pack, driveUpload) // ID siswa terikat di item, bukan dari state layar
+        const pack = await quickPack(item.file) // hanya mengecilkan, tidak mengedit
+        await savePasfoto(item.studentId, pack, driveUpload) // ID siswa terikat di item, bukan dari state layar
         blobsRef.current.delete(id); setJob(id, { status: 'ok' })
       } catch (e) { setJob(id, { status: 'gagal', error: errMsg(e) }) }
     }
     runningRef.current = false
   }, [])
-  const enqueue = (id, name, pack) => {
-    blobsRef.current.set(id, { studentId: id, pack })
+  const enqueue = (id, name, file) => {
+    blobsRef.current.set(id, { studentId: id, file })
     setJobs((js) => [{ id, name, status: 'antre' }, ...js.filter((j) => j.id !== id)])
     queueRef.current.push(id); setTimeout(pump, 0)
   }
   const retry = (id) => { setJob(id, { status: 'antre', error: null }); queueRef.current.push(id); setTimeout(pump, 0) }
 
-  const onPick = async (file) => {
+  const target = retake || cur
+  // Foto langsung disimpan untuk siswa yang sedang tampil, lalu layar maju ke siswa berikutnya (tanpa pratinjau/pengolahan).
+  const onPick = (file) => {
     if (!file) return
     if (!/^image\//.test(file.type)) return toast.error('Berkas harus berupa gambar.')
     if (file.size > 25 * 1024 * 1024) return toast.error('Foto terlalu besar (maks 25 MB).')
-    setPack(null); setShot({ raw: file })
+    if (!target) return
+    enqueue(target.id, target.full_name, file)
+    if (retake) setRetake(null); else setPos(idx) // siswa ini keluar dari antrean; indeks sama = siswa berikutnya
   }
-  // Ketuk "Ambil foto": HP/tablet layar sentuh memakai kamera bawaan; laptop memakai kamera langsung di peramban.
+  // Ketuk "Ambil foto": HP/tablet layar sentuh memakai kamera bawaan; laptop memakai kamera langsung (tetap menyala antar siswa).
   const openCamera = () => { if (nativeCameraPreferred() || !hasWebcam()) camRef.current?.click(); else setCam(true) }
-  // Satu ketukan: simpan foto ini di latar, maju ke siswa berikutnya, dan LANGSUNG buka kamera lagi
-  // (camRef.current.click() harus dipanggil sinkron di dalam handler ketukan agar tidak diblokir browser).
-  const saveNext = (openCam) => {
-    if (!shot || !cur || !pack) return
-    const s = cur, pk = pack
-    if (openCam && queue.length > 1) openCamera()
-    setShot(null); setPack(null); setPos(idx) // siswa ini keluar dari antrean; indeks sama = siswa berikutnya
-    enqueue(s.id, s.full_name, pk)
-  }
-  const skip = () => { setShot(null); setPack(null); setPos(queue.length > 1 ? (idx + 1) % queue.length : 0) }
+  const skip = () => { setPos(queue.length > 1 ? (idx + 1) % queue.length : 0) }
+  const redo = (j) => { setRetake({ id: j.id, full_name: j.name }); openCamera() }
 
   if (error) return <ErrorBox error={error} />
   if (!list) return <Loading />
@@ -109,11 +104,11 @@ export default function FotoCepat() {
         onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = '' }} />
       <input ref={galRef} type="file" accept="image/*" className="hidden" data-testid="galeri-cepat"
         onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = '' }} />
-      {cam && <CameraCapture onCapture={(f) => { setCam(false); onPick(f) }} onClose={() => setCam(false)} onError={() => { setCam(false); toast.error('Kamera tidak dapat dibuka. Pilih foto dari galeri atau izinkan akses kamera.'); camRef.current?.click() }} />}
+      {cam && <CameraCapture continuous title={target?.full_name} onCapture={(f) => { const more = !retake && queue.length > 1; onPick(f); if (!more) setCam(false) }} onClose={() => setCam(false)} onError={() => { setCam(false); toast.error('Kamera tidak dapat dibuka. Pilih foto dari galeri atau izinkan akses kamera.'); camRef.current?.click() }} />}
 
       <div className="card mb-3">
         <Field label="Kelas">
-          <select className="input" value={cls} onChange={(e) => { setCls(e.target.value); setPos(0); setShot(null) }}>
+          <select className="input" value={cls} onChange={(e) => { setCls(e.target.value); setPos(0) }}>
             <option value="">Semua kelas (berurutan)</option>
             {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
@@ -126,32 +121,27 @@ export default function FotoCepat() {
         </div>
       </div>
 
-      {!cur ? (
+      {retake && (
+        <div className="card mb-3 flex items-center justify-between gap-2 !bg-amber-50 text-sm">
+          <span>Foto ulang untuk <b>{retake.full_name}</b></span>
+          <button className="btn-secondary !px-3 !py-1.5" onClick={() => setRetake(null)}>Batal</button>
+        </div>
+      )}
+      {!target ? (
         <div className="card"><Empty>{list.length === 0 ? 'Semua siswa aktif sudah memiliki foto.' : 'Tidak ada siswa tanpa foto di pilihan ini.'}</Empty></div>
       ) : (
         <div className="card space-y-3">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Kelas {cur.kedip_classes?.name ?? '-'} · {idx + 1} dari {queue.length}</div>
-            <div className="text-xl font-bold text-slate-900" data-testid="nama-siswa">{cur.full_name}</div>
-            <div className="text-sm text-slate-500">NISN {cur.nisn || '-'}</div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{retake ? 'Foto ulang' : `Kelas ${cur.kedip_classes?.name ?? '-'} · ${idx + 1} dari ${queue.length}`}</div>
+            <div className="text-xl font-bold text-slate-900" data-testid="nama-siswa">{target.full_name}</div>
+            <div className="text-sm text-slate-500">{retake ? 'Foto baru akan menggantikan foto sebelumnya.' : `NISN ${cur.nisn || '-'}`}</div>
           </div>
-
-          {shot ? (
-            <div className="space-y-3">
-              <PasfotoPanel raw={shot.raw} onResult={setPack} />
-              <div className="flex flex-wrap gap-2">
-                <button className="btn-primary flex-1" disabled={!pack} onClick={() => saveNext(true)}><Check size={18} /> {queue.length > 1 ? 'Simpan & foto berikutnya' : 'Simpan'}</button>
-                <button className="btn-secondary" disabled={!pack} onClick={() => saveNext(false)}>Simpan saja</button>
-                <button className="btn-secondary" onClick={() => { setShot(null); setPack(null); openCamera() }}><RotateCcw size={18} /> Ulangi</button>
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              <button className="btn-primary flex-1 !py-4 text-base" onClick={openCamera}><Camera size={22} /> Ambil foto</button>
-              <button className="btn-secondary" onClick={() => galRef.current?.click()}><ImageIcon size={18} /> Dari galeri</button>
-              <button className="btn-secondary" onClick={skip} disabled={queue.length < 2}><SkipForward size={18} /> Lewati</button>
-            </div>
-          )}
+          <div className="flex flex-wrap gap-2">
+            <button className="btn-primary flex-1 !py-4 text-base" onClick={openCamera} data-testid="ambil-foto"><Camera size={22} /> Ambil foto</button>
+            <button className="btn-secondary" onClick={() => galRef.current?.click()}><ImageIcon size={18} /> Dari galeri</button>
+            {!retake && <button className="btn-secondary" onClick={skip} disabled={queue.length < 2}><SkipForward size={18} /> Lewati</button>}
+          </div>
+          <p className="text-xs text-slate-500">Foto langsung tersimpan tanpa diedit, jadi sesi memotret tidak terhambat. Latar merah dan PNG transparan dibuat belakangan: Data Siswa, Edit, lalu "Olah foto".</p>
         </div>
       )}
 
@@ -165,8 +155,9 @@ export default function FotoCepat() {
                   {j.status === 'ok' ? <Check size={18} /> : j.status === 'gagal' ? <AlertTriangle size={18} /> : <CloudUpload size={18} />}
                 </span>
                 <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{j.name}</span>
-                  <span className="block truncate text-xs text-slate-500">{j.status === 'ok' ? 'Tersimpan di Drive (asli, merah, PNG)' : j.status === 'gagal' ? j.error : j.status === 'unggah' ? 'Mengunggah…' : 'Menunggu giliran'}</span></span>
+                  <span className="block truncate text-xs text-slate-500">{j.status === 'ok' ? 'Tersimpan di Drive (belum diolah)' : j.status === 'gagal' ? j.error : j.status === 'unggah' ? 'Mengunggah…' : 'Menunggu giliran'}</span></span>
                 {j.status === 'gagal' && blobsRef.current.has(j.id) && <button className="btn-secondary !px-3 !py-1.5" onClick={() => retry(j.id)}>Ulangi</button>}
+                {j.status === 'ok' && <button className="btn-secondary !px-3 !py-1.5" onClick={() => redo(j)}><RotateCcw size={14} /> Foto ulang</button>}
               </li>
             ))}
           </ul>

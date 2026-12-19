@@ -11,7 +11,7 @@ const W = 300, H = 400, OUT_W = 720, OUT_H = 960
 
 // pasfoto: bila true, foto diolah otomatis (deteksi wajah, crop 3:4, latar merah + PNG transparan) dan onChange menerima
 // File latar merah dengan properti .pasfoto (berisi asli/merah/PNG). Tanpa pasfoto perilaku lama (potong manual) tetap.
-export default function PhotoPicker({ value, onChange, onPending, disabled, pasfoto = false }) {
+export default function PhotoPicker({ value, onChange, onPending, source = null, disabled, pasfoto = false }) {
   const camRef = useRef(null), galRef = useRef(null), cvs = useRef(null)
   const [src, setSrc] = useState(null) // ImageBitmap yang sedang dipotong
   const [zoom, setZoom] = useState(1), [px, setPx] = useState(0), [py, setPy] = useState(0)
@@ -60,6 +60,8 @@ export default function PhotoPicker({ value, onChange, onPending, disabled, pasf
     const t = setTimeout(() => commit(src, zoom, px, py), 150)
     return () => clearTimeout(t)
   }, [src, zoom, px, py])
+  // Foto sumber dari luar (mis. foto tersimpan yang mau diolah): diperlakukan seperti foto yang baru dipilih
+  useEffect(() => { if (source) pick(source) }, [source]) // eslint-disable-line react-hooks/exhaustive-deps
   // Mode pasfoto: hasil olahan langsung menjadi foto terpilih begitu siap (tanpa harus menekan "Gunakan foto"),
   // sama seperti mode potong manual. Selama belum siap/belum disetujui, pilihan sebelumnya yang berlaku.
   useEffect(() => {
