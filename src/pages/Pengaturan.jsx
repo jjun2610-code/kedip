@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth'
 import { fmtBytes, fmtDate, fmtDateTime, downloadBlob, normalizeWa, cx, todayStr } from '../lib/utils'
 import { fetchAll } from '../lib/hooks'
 import BackupDrive from '../components/BackupDrive'
+import HapusRiwayat from '../components/HapusRiwayat'
 import { PageTitle, Loading, ErrorBox, Empty, Modal, Field, Confirm, Pager, useToast, Spinner } from '../components/ui'
 
 const TABS = [['sekolah', 'Sekolah', School], ['presensi', 'Presensi', Clock], ['libur', 'Hari Libur', CalendarOff], ['wa', 'WhatsApp', MessageCircle], ['rfid', 'Perangkat RFID', Cpu], ['kuota', 'Kuota & Backup', HardDrive], ['log', 'Log Aktivitas', ScrollText]]
@@ -218,9 +219,9 @@ function Kuota() {
 
 function Log() {
   const { tz } = useAuth()
-  const [rows, setRows] = useState([]); const [page, setPage] = useState(0); const [total, setTotal] = useState(0); const [loading, setLoading] = useState(true)
-  useEffect(() => { setLoading(true); supabase.from('kedip_activity_logs').select('*', { count: 'exact' }).order('id', { ascending: false }).range(page * 25, page * 25 + 24).then(({ data, count }) => { setRows(data || []); setTotal(count || 0); setLoading(false) }) }, [page])
-  return <div className="card !p-0">{loading ? <Loading /> : rows.length === 0 ? <Empty>Belum ada log.</Empty> : rows.map((r) => <div key={r.id} className="border-b border-slate-100 px-3 py-2 text-sm"><b>{r.action}</b> · {r.entity.replace('kedip_', '')} <span className="text-xs text-slate-500">· {fmtDateTime(r.created_at, tz)}</span></div>)}<Pager page={page} pageSize={25} total={total} onPage={setPage} /></div>
+  const [reload, setReload] = useState(0); const [rows, setRows] = useState([]); const [page, setPage] = useState(0); const [total, setTotal] = useState(0); const [loading, setLoading] = useState(true)
+  useEffect(() => { setLoading(true); supabase.from('kedip_activity_logs').select('*', { count: 'exact' }).order('id', { ascending: false }).range(page * 25, page * 25 + 24).then(({ data, count }) => { setRows(data || []); setTotal(count || 0); setLoading(false) }) }, [page, reload])
+  return <div><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-slate-500">Log lama dihapus otomatis setelah 7 hari.</p><HapusRiwayat kind="activity" label="Hapus semua log" message="Semua log aktivitas akan dihapus permanen. Data siswa, presensi, dan akun tidak terpengaruh." onDone={() => { setPage(0); setReload((x) => x + 1) }} disabled={rows.length === 0} /></div><div className="card !p-0">{loading ? <Loading /> : rows.length === 0 ? <Empty>Belum ada log.</Empty> : rows.map((r) => <div key={r.id} className="border-b border-slate-100 px-3 py-2 text-sm"><b>{r.action}</b> · {r.entity.replace('kedip_', '')} <span className="text-xs text-slate-500">· {fmtDateTime(r.created_at, tz)}</span></div>)}<Pager page={page} pageSize={25} total={total} onPage={setPage} /></div></div>
 }
 
 export default function Pengaturan() {

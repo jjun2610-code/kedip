@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { CloudUpload, RefreshCw, ShieldCheck, AlertTriangle, History } from 'lucide-react'
 import { supabase, callFunction, errMsg } from '../lib/supabase'
 import { fmtBytes, fmtDateTime, cx } from '../lib/utils'
+import HapusRiwayat from './HapusRiwayat'
 import { Loading, ErrorBox, Empty, useToast, Spinner, Modal, Field } from './ui'
 
 const KIND = { MANUAL: 'Manual', OTOMATIS: 'Otomatis', PRA_RESTORE: 'Sebelum restore' }
@@ -100,7 +101,11 @@ export default function BackupDrive() {
       <button className="btn-primary" disabled={busy} onClick={run}>{busy ? <Spinner /> : <CloudUpload size={18} />} {busy ? 'Membuat & memverifikasi…' : 'Backup sekarang'}</button>
       <ErrorBox error={error} />
       {restoring && <RestoreDialog backup={restoring} onClose={() => setRestoring(null)} onDone={() => { setRestoring(null); load() }} />}
-      <div className="mt-4">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-slate-500">Riwayat backup yang gagal dihapus otomatis setelah 7 hari. Backup yang berhasil tidak ikut dihapus.</p>
+        <HapusRiwayat kind="backup_fail" label="Hapus riwayat gagal" message="Semua catatan backup yang GAGAL akan dihapus. Backup yang berhasil (titik pemulihan di Drive) tidak terpengaruh." onDone={load} disabled={!rows || !rows.some((r) => r.status === 'GAGAL')} />
+      </div>
+      <div className="mt-2">
         {!rows ? <Loading /> : rows.length === 0 ? <Empty>Belum ada riwayat backup.</Empty> : (
           <ul className="divide-y divide-brand-100">
             {rows.map((r) => (
