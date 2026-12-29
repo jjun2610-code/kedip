@@ -4,6 +4,7 @@ import { supabase, callFunction, errMsg } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useClasses } from '../lib/hooks'
 import { todayStr, fmtDate, fmtTime, fmtDateTime, STATUS, cx } from '../lib/utils'
+import HapusRiwayat from '../components/HapusRiwayat'
 import { PageTitle, Loading, ErrorBox, Empty, StatusBadge, useToast, Spinner } from '../components/ui'
 
 function buildMsg(tpl, s, a, st, tz) {
@@ -103,9 +104,15 @@ export default function WhatsApp() {
           <p className="mt-2 text-xs text-slate-500">Isi pesan diatur Admin di Pengaturan. Setiap siswa hanya dapat diberi satu notifikasi per hari untuk menghindari pesan ganda.</p>
         </>
       ) : (
+        <>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-slate-500">Riwayat lama dihapus otomatis setelah 7 hari.</p>
+          <HapusRiwayat kind="wa" label="Hapus riwayat" message="Riwayat pesan sebelum hari ini akan dihapus permanen. Riwayat hari ini tetap disimpan agar siswa yang sudah dikirimi pesan hari ini tidak terkirim ganda." onDone={loadLogs} disabled={logs.length === 0} />
+        </div>
         <div className="card !p-0">{logs.length === 0 ? <Empty>Belum ada riwayat.</Empty> : logs.map((l) => (
           <div key={l.id} className="border-b border-slate-100 p-3 text-sm last:border-0"><div className="flex justify-between gap-2"><b>{l.kedip_students?.full_name}</b><span className="text-xs text-slate-500">{fmtDateTime(l.created_at, tz)}</span></div>
             <div className="text-xs text-slate-500">{l.mode} · {l.status} · +{l.phone}{l.error ? ` · ${l.error}` : ''}</div><div className="mt-1 text-slate-700">{l.message}</div></div>))}</div>
+        </>
       )}
     </div>
   )

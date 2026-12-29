@@ -124,3 +124,9 @@ Dikembangkan pada menu yang ada: **Foto Cepat** dan pemilih foto di form **Data 
 - Cap digeser ke kanan sehingga tepi kanannya menempel dan menutup sedikit awal tanda tangan dan awal nama (blend multiply; teks tetap terbaca), tidak menutupi seluruhnya.
 - Logo sekolah dinaikkan dan sedikit diperkecil agar tidak menempel ke kode QR.
 - Diuji visual dengan aset sintetis; belum dengan aset asli sekolah.
+
+## Pembersihan riwayat (migrasi 022)
+- Otomatis: pg_cron `kedip-bersih-riwayat` setiap hari 02:30 WIB memanggil `kedip_purge_history(7)`: menghapus log aktivitas, riwayat WhatsApp, dan riwayat backup GAGAL (tanpa berkas) yang lebih dari 7 hari. Backup BERHASIL/manual dan berkas Drive tidak disentuh (diatur rotasi backup-run).
+- Manual (khusus Admin): tombol "Hapus semua log" (Pengaturan > Log Aktivitas), "Hapus riwayat" (WhatsApp > Riwayat; riwayat hari ini dipertahankan agar tidak terkirim ganda), "Hapus riwayat gagal" (Pengaturan > Kuota & Backup). Fungsi `kedip_clear_history` memeriksa peran Admin di database dan mencatat satu baris HISTORY_CLEAR.
+- Diuji di database produksi dalam transaksi yang di-rollback: backup berhasil tetap 17/17, non-Admin ditolak, riwayat hari ini tetap ada, log baru bertahan. Diuji di browser (build produksi + CSP, Supabase dimock): tombol, dialog konfirmasi, dan panggilan RPC.
+- Catatan: audit log kini hanya 7 hari. Rollback: supabase/rollback/022_down.sql (data yang sudah terhapus tidak kembali).
