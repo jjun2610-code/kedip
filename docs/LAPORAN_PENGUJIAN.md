@@ -130,3 +130,7 @@ Dikembangkan pada menu yang ada: **Foto Cepat** dan pemilih foto di form **Data 
 - Manual (khusus Admin): tombol "Hapus semua log" (Pengaturan > Log Aktivitas), "Hapus riwayat" (WhatsApp > Riwayat; riwayat hari ini dipertahankan agar tidak terkirim ganda), "Hapus riwayat gagal" (Pengaturan > Kuota & Backup). Fungsi `kedip_clear_history` memeriksa peran Admin di database dan mencatat satu baris HISTORY_CLEAR.
 - Diuji di database produksi dalam transaksi yang di-rollback: backup berhasil tetap 17/17, non-Admin ditolak, riwayat hari ini tetap ada, log baru bertahan. Diuji di browser (build produksi + CSP, Supabase dimock): tombol, dialog konfirmasi, dan panggilan RPC.
 - Catatan: audit log kini hanya 7 hari. Rollback: supabase/rollback/022_down.sql (data yang sudah terhapus tidak kembali).
+
+## Versi 1.0.0 dan tombol kembali Android
+- Versi direset ke 1.0.0 (kode 1); riwayat pembaruan dikosongkan; status "belum dirilis" sampai workflow Release APK dijalankan lagi. Karena kode versi lebih kecil dari APK 1.1.1 (kode 3) yang pernah dirilis, aplikasi 1.1.1 di HP harus dicopot dulu sebelum memasang 1.0.0. Rilis/tag v1.1.1 di GitHub sebaiknya dihapus manual.
+- Tombol/gestur kembali (plugin @capacitor/app): selain di beranda kembali ke halaman sebelumnya (atau ke Dasbor/Portal bila tidak ada riwayat); di beranda perlu dua kali ketuk dalam 2 detik untuk keluar. Aturan diuji dengan unit test (`back.test.mjs`). Belum diuji di perangkat Android (APK belum dibangun dari sini). Dialog/modal yang terbuka belum ditutup oleh tombol kembali.

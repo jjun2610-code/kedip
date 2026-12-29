@@ -23,6 +23,7 @@ import Kalender from './pages/Kalender'
 import FotoCepat from './pages/FotoCepat'
 import DaftarKartu from './pages/DaftarKartu'
 import QrLogin from './pages/QrLogin'
+import BackHandler from './components/BackHandler'
 
 function Guard({ roles, perm, children }) {
   const { profile, role, can, loading } = useAuth()
@@ -49,6 +50,7 @@ export default function App() {
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
+          <BackHandler />
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/q" element={<QrLogin />} />
