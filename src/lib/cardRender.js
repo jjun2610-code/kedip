@@ -124,7 +124,7 @@ export async function renderFront(d, a, k = 11.81) {
   // logo
   const lx = 73.6, ly = 1.3, ls = 11
   // logo digambar dengan bentuk aslinya (tidak dipotong lingkaran, tanpa alas putih), seluruhnya terlihat
-  if (a.logo) containTrim(ctx, cleanLogo(a.logo), lx - 0.6, ly - 0.2, ls + 1.2, ls + 1.2)
+  if (a.logo) containTrim(ctx, cleanLogo(a.logo), lx + 0.1, 0.6, 10.8, 10.8) // sedikit lebih ke atas agar tidak menempel ke QR
   // foto (bingkai putih)
   ctx.save(); ctx.shadowColor = 'rgba(10,47,107,.35)'; ctx.shadowBlur = 1.2; ctx.shadowOffsetY = 0.4; ctx.fillStyle = '#fff'; ctx.fillRect(3.2, 10.6, 19.2, 25.6); ctx.restore()
   if (a.photo) cover(ctx, a.photo, 4, 11.4, 17.6, 24)
@@ -163,10 +163,10 @@ export async function renderFront(d, a, k = 11.81) {
   // pengesahan: label, stempel, tanda tangan, nama, NIP
   ctx.fillStyle = C.ink; font(ctx, 2.15, '600'); ctx.fillText('Mengetahui,', 58.4, 34.2); ctx.fillText('Kepala Sekolah', 58.4, 36.5)
   ctx.save(); ctx.globalCompositeOperation = 'multiply'
-  // cap di kiri blok teks (rata kanan), tanda tangan dimulai sesudahnya (rata kiri) dengan jarak sekitar 1 mm; tidak saling menindih dan tidak menyentuh nama
-  if (a.stamp) { ctx.globalAlpha = 0.9; containTrim(ctx, a.stamp, 44.2, 35.2, 12, 12, 'right') }
+  // cap menempel: tepi kanannya menutup sedikit awal tanda tangan dan awal nama (multiply, teks tetap terbaca), tidak menutupi semuanya
+  if (a.stamp) { ctx.globalAlpha = 0.9; containTrim(ctx, a.stamp, 50.2, 35.4, 12, 12, 'right') }
   ctx.globalAlpha = 1
-  if (a.signature) containTrim(ctx, a.signature, 57.6, 37, 21, 6.4, 'left')
+  if (a.signature) containTrim(ctx, a.signature, 59.6, 37, 20, 6.4, 'left')
   ctx.restore()
   const pn = a.principalName || ''
   if (pn) { ctx.fillStyle = C.ink; fit(ctx, pn, 25.4, 2.8, 1.7, '800'); ctx.fillText(pn, 58.4, 45.6) }
