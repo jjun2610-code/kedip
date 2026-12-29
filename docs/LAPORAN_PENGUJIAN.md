@@ -119,3 +119,8 @@ Dikembangkan pada menu yang ada: **Foto Cepat** dan pemilih foto di form **Data 
 - Cap (rata kanan) dan tanda tangan (rata kiri) kini bersebelahan dengan jarak sekitar 1 mm; tidak saling menindih dan tidak menyentuh nama.
 - Logo sekolah digambar dengan bentuk aslinya: tanpa potongan lingkaran dan tanpa alas putih. Logo JPG berlatar putih dibersihkan (putih yang tersambung ke tepi dibuat transparan, `cleanLogo`); logo PNG transparan dipakai apa adanya.
 - Diuji visual dengan aset sintetis (logo PNG transparan dan logo JPG berlatar putih). Belum diuji dengan aset asli sekolah.
+
+## Kartu: cap menempel sebagian, logo dinaikkan
+- Cap digeser ke kanan sehingga tepi kanannya menempel dan menutup sedikit awal tanda tangan dan awal nama (blend multiply; teks tetap terbaca), tidak menutupi seluruhnya.
+- Logo sekolah dinaikkan dan sedikit diperkecil agar tidak menempel ke kode QR.
+- Diuji visual dengan aset sintetis; belum dengan aset asli sekolah.
