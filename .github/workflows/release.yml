@@ -88,7 +88,7 @@ jobs:
           m.apkSize = ${{ steps.apk.outputs.size }}
           m.updateStatus = 'tersedia'
           m.releaseDate = new Date().toISOString().slice(0, 10)
-          m.history = [{ version: m.apkVersion, versionCode: m.apkVersionCode, date: m.releaseDate, notes: m.releaseNotes }, ...(m.history || []).filter((h) => h.versionCode !== m.apkVersionCode)]
+          m.history = [] // riwayat pembaruan sengaja tidak disimpan
           fs.writeFileSync('public/version.json', JSON.stringify(m, null, 2) + '\n')
           JS
           git config user.name "kedip-release-bot"
