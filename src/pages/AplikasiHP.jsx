@@ -86,12 +86,12 @@ export default function AplikasiHP() {
         </div>
       )}
 
-      <div className="card mt-4 !p-0"><h2 className="flex items-center gap-2 p-4 pb-2 font-bold"><History size={18} /> Riwayat pembaruan</h2>
+      {(history.length > 0 || (m?.releaseNotes || []).length > 0) && <div className="card mt-4 !p-0"><h2 className="flex items-center gap-2 p-4 pb-2 font-bold"><History size={18} /> Riwayat pembaruan</h2>
         {history.length === 0 && (m?.releaseNotes || []).length === 0 ? <p className="p-4 pt-0 text-sm text-slate-500">Belum ada riwayat.</p> : (
           (history.length ? history : [{ version: m.latestVersion, date: m.releaseDate, type: 'rilis', notes: m.releaseNotes }]).map((h) => (
             <div key={h.version + h.type} className="border-t border-slate-100 p-4 text-sm"><div className="flex justify-between"><b>Versi {h.version}</b><span className="text-slate-500">{fmtDate(h.date, false)} · {h.type}</span></div>
               <ul className="mt-1 list-disc pl-5 text-slate-600">{(h.notes || []).map((n, i) => <li key={i}>{n}</li>)}</ul></div>)))}
-      </div>
+      </div>}
 
       {modal && (
         <Modal title={`Perbarui ke versi ${apkVer}`} onClose={() => dl.phase !== 'downloading' && (setModal(false), setDl({ phase: 'idle', percent: 0, error: '', needPerm: false }))}
