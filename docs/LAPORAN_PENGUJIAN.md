@@ -109,3 +109,8 @@ Dikembangkan pada menu yang ada: **Foto Cepat** dan pemilih foto di form **Data 
 - Diuji (build produksi + CSP, Supabase dimock): siswa berwajah -> PNG + foto merah terunggah ke ID yang benar; tanpa wajah -> "perlu dicek", tidak ada unggahan; gagal ambil foto -> "gagal" + tombol ulangi; siswa yang sudah diolah tidak ikut. Tanpa pelanggaran CSP. Unit test: needsProcessing, savePasfoto tanpa original (69 lulus).
 - Belum diuji: kecepatan di HP asli dan kualitas pada foto kamera sungguhan (hanya gambar sintetis).
 - Perbaikan kecil: studentPhotoExtras kini mengabaikan berkas yang sudah dihapus lunak.
+
+## Perbaikan tata letak kartu (cap, tanda tangan, logo)
+- Cap dan tanda tangan kepala sekolah kini berdekatan (saling menyentuh) di kiri blok teks "Mengetahui"; teks nama dan NIP tidak tertimpa.
+- Logo sekolah memenuhi lingkaran kepala kartu sampai ke tepi (tanpa cincin putih). Tepi transparan/putih polos pada logo, cap, dan tanda tangan dipangkas otomatis (`contentBox`).
+- Diuji secara visual di browser dengan aset sintetis (logo bulat berbingkai transparan, cap, tanda tangan). Belum diuji dengan logo, cap, dan tanda tangan asli sekolah.

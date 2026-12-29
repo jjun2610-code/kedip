@@ -52,6 +52,32 @@ function contain(ctx, img, x, y, w, h) {
   ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh)
 }
 
+// Kotak isi sebenarnya dari gambar (tanpa tepi transparan / putih polos), agar logo, cap, dan tanda tangan terisi penuh.
+const bboxCache = new WeakMap()
+export function contentBox(img) {
+  if (!img) return null
+  if (bboxCache.has(img)) return bboxCache.get(img)
+  let box = { x: 0, y: 0, w: img.width, h: img.height }
+  try {
+    const W = img.width, H = img.height
+    const c = document.createElement('canvas'); c.width = W; c.height = H
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0)
+    const d = g.getImageData(0, 0, W, H).data
+    let x0 = W, y0 = H, x1 = -1, y1 = -1
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4
+      if (d[i + 3] > 24 && !(d[i] > 244 && d[i + 1] > 244 && d[i + 2] > 244)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+    }
+    if (x1 >= x0 && y1 >= y0 && (x1 - x0) > W * 0.1 && (y1 - y0) > H * 0.1) box = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }
+  } catch { /* gambar tidak dapat dibaca: pakai seluruh gambar */ }
+  bboxCache.set(img, box); return box
+}
+// seperti contain(), tetapi memakai kotak isi sebenarnya
+function containTrim(ctx, img, x, y, w, h) {
+  const b = contentBox(img), k = Math.min(w / b.w, h / b.h), dw = b.w * k, dh = b.h * k
+  ctx.drawImage(img, b.x, b.y, b.w, b.h, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh)
+}
+
 function frontBg(ctx) {
   const g = ctx.createLinearGradient(0, 0, CARD_W, CARD_H); g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#eaf4ff'); g.addColorStop(1, '#cfe5fa')
   ctx.fillStyle = g; ctx.fillRect(0, 0, CARD_W, CARD_H)
@@ -76,8 +102,9 @@ export async function renderFront(d, a, k = 11.81) {
   if (addr) { fit(ctx, addr, 62, 2.4, 1.6); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillText(addr, 3.2, 9.9) }
   // logo
   const lx = 73.6, ly = 1.3, ls = 11
-  ctx.save(); ctx.beginPath(); ctx.arc(lx + ls / 2, ly + ls / 2, ls / 2 + 0.3, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.clip()
-  if (a.logo) contain(ctx, a.logo, lx + 0.4, ly + 0.4, ls - 0.8, ls - 0.8); ctx.restore()
+  // logo memenuhi lingkaran sampai ke tepi (tanpa cincin putih); lingkaran putih hanya jadi alas bila logo tidak ada/transparan
+  ctx.save(); ctx.beginPath(); ctx.arc(lx + ls / 2, ly + ls / 2, ls / 2, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.clip()
+  if (a.logo) containTrim(ctx, a.logo, lx, ly, ls, ls); ctx.restore()
   // foto (bingkai putih)
   ctx.save(); ctx.shadowColor = 'rgba(10,47,107,.35)'; ctx.shadowBlur = 1.2; ctx.shadowOffsetY = 0.4; ctx.fillStyle = '#fff'; ctx.fillRect(3.2, 10.6, 19.2, 25.6); ctx.restore()
   if (a.photo) cover(ctx, a.photo, 4, 11.4, 17.6, 24)
@@ -116,9 +143,10 @@ export async function renderFront(d, a, k = 11.81) {
   // pengesahan: label, stempel, tanda tangan, nama, NIP
   ctx.fillStyle = C.ink; font(ctx, 2.15, '600'); ctx.fillText('Mengetahui,', 58.4, 34.2); ctx.fillText('Kepala Sekolah', 58.4, 36.5)
   ctx.save(); ctx.globalCompositeOperation = 'multiply'
-  if (a.stamp) { ctx.globalAlpha = 0.9; contain(ctx, a.stamp, 42.6, 33.4, 14, 14) }
+  // cap di kiri blok teks, tanda tangan dimulai tepat di tepi cap (saling menyentuh/sedikit tumpang tindih), teks tetap terbaca
+  if (a.stamp) { ctx.globalAlpha = 0.88; containTrim(ctx, a.stamp, 45.4, 35.4, 12, 12) }
   ctx.globalAlpha = 1
-  if (a.signature) contain(ctx, a.signature, 58.4, 36.8, 22, 7.2)
+  if (a.signature) containTrim(ctx, a.signature, 55.6, 37.2, 22, 7.2)
   ctx.restore()
   const pn = a.principalName || ''
   if (pn) { ctx.fillStyle = C.ink; fit(ctx, pn, 25.4, 2.8, 1.7, '800'); ctx.fillText(pn, 58.4, 45.6) }
