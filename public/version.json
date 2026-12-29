@@ -5,11 +5,11 @@
   "releaseDate": "2026-12-29",
   "apkVersion": "1.2.0",
   "apkVersionCode": 4,
-  "apkUrl": "",
-  "apkSha256": "",
-  "apkSize": 0,
+  "apkUrl": "https://github.com/jjun2610-code/kedip/releases/download/v1.2.0/kedip-1.2.0.apk",
+  "apkSha256": "88e8d5f0d04dc15119b15a18a71933c6a395ab87673db3f8b3647e6a77713baa",
+  "apkSize": 8346743,
   "minimumSupportedVersion": "1.0.0",
-  "updateStatus": "belum-dirilis",
+  "updateStatus": "tersedia",
   "releaseNotes": [],
   "history": []
 }
