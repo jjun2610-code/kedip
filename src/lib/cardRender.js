@@ -73,9 +73,30 @@ export function contentBox(img) {
   bboxCache.set(img, box); return box
 }
 // seperti contain(), tetapi memakai kotak isi sebenarnya
-function containTrim(ctx, img, x, y, w, h) {
+function containTrim(ctx, img, x, y, w, h, alignX = 'center') {
   const b = contentBox(img), k = Math.min(w / b.w, h / b.h), dw = b.w * k, dh = b.h * k
-  ctx.drawImage(img, b.x, b.y, b.w, b.h, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh)
+  const dx = alignX === 'left' ? x : alignX === 'right' ? x + w - dw : x + (w - dw) / 2
+  ctx.drawImage(img, b.x, b.y, b.w, b.h, dx, y + (h - dh) / 2, dw, dh)
+}
+// Logo berlatar putih (JPG): putih yang tersambung ke tepi gambar dijadikan transparan, sehingga bentuk logo asli terlihat
+// (tidak dipotong lingkaran, tanpa kotak putih). Logo PNG yang tepinya sudah transparan dikembalikan apa adanya.
+export function cleanLogo(img) {
+  if (!img) return img
+  try {
+    const sc = Math.min(1, 640 / Math.max(img.width, img.height)), W = Math.max(1, Math.round(img.width * sc)), H = Math.max(1, Math.round(img.height * sc))
+    const c = document.createElement('canvas'); c.width = W; c.height = H
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, W, H)
+    const im = g.getImageData(0, 0, W, H), d = im.data
+    const white = (n) => { const i = n * 4; return d[i + 3] > 200 && d[i] > 238 && d[i + 1] > 238 && d[i + 2] > 238 }
+    const seen = new Uint8Array(W * H), st = []
+    const push = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const n = y * W + x; if (seen[n] || !white(n)) return; seen[n] = 1; st.push(n) }
+    for (let x = 0; x < W; x++) { push(x, 0); push(x, H - 1) }
+    for (let y = 0; y < H; y++) { push(0, y); push(W - 1, y) }
+    if (!st.length) return img
+    while (st.length) { const n = st.pop(), x = n % W, y = (n - x) / W; d[n * 4 + 3] = 0; push(x + 1, y); push(x - 1, y); push(x, y + 1); push(x, y - 1) }
+    g.putImageData(im, 0, 0)
+    return c
+  } catch { return img }
 }
 
 function frontBg(ctx) {
@@ -102,9 +123,8 @@ export async function renderFront(d, a, k = 11.81) {
   if (addr) { fit(ctx, addr, 62, 2.4, 1.6); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillText(addr, 3.2, 9.9) }
   // logo
   const lx = 73.6, ly = 1.3, ls = 11
-  // logo memenuhi lingkaran sampai ke tepi (tanpa cincin putih); lingkaran putih hanya jadi alas bila logo tidak ada/transparan
-  ctx.save(); ctx.beginPath(); ctx.arc(lx + ls / 2, ly + ls / 2, ls / 2, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.clip()
-  if (a.logo) containTrim(ctx, a.logo, lx, ly, ls, ls); ctx.restore()
+  // logo digambar dengan bentuk aslinya (tidak dipotong lingkaran, tanpa alas putih), seluruhnya terlihat
+  if (a.logo) containTrim(ctx, cleanLogo(a.logo), lx - 0.6, ly - 0.2, ls + 1.2, ls + 1.2)
   // foto (bingkai putih)
   ctx.save(); ctx.shadowColor = 'rgba(10,47,107,.35)'; ctx.shadowBlur = 1.2; ctx.shadowOffsetY = 0.4; ctx.fillStyle = '#fff'; ctx.fillRect(3.2, 10.6, 19.2, 25.6); ctx.restore()
   if (a.photo) cover(ctx, a.photo, 4, 11.4, 17.6, 24)
@@ -143,10 +163,10 @@ export async function renderFront(d, a, k = 11.81) {
   // pengesahan: label, stempel, tanda tangan, nama, NIP
   ctx.fillStyle = C.ink; font(ctx, 2.15, '600'); ctx.fillText('Mengetahui,', 58.4, 34.2); ctx.fillText('Kepala Sekolah', 58.4, 36.5)
   ctx.save(); ctx.globalCompositeOperation = 'multiply'
-  // cap di kiri blok teks, tanda tangan dimulai tepat di tepi cap (saling menyentuh/sedikit tumpang tindih), teks tetap terbaca
-  if (a.stamp) { ctx.globalAlpha = 0.88; containTrim(ctx, a.stamp, 45.4, 35.4, 12, 12) }
+  // cap di kiri blok teks (rata kanan), tanda tangan dimulai sesudahnya (rata kiri) dengan jarak sekitar 1 mm; tidak saling menindih dan tidak menyentuh nama
+  if (a.stamp) { ctx.globalAlpha = 0.9; containTrim(ctx, a.stamp, 44.2, 35.2, 12, 12, 'right') }
   ctx.globalAlpha = 1
-  if (a.signature) containTrim(ctx, a.signature, 55.6, 37.2, 22, 7.2)
+  if (a.signature) containTrim(ctx, a.signature, 57.6, 37, 21, 6.4, 'left')
   ctx.restore()
   const pn = a.principalName || ''
   if (pn) { ctx.fillStyle = C.ink; fit(ctx, pn, 25.4, 2.8, 1.7, '800'); ctx.fillText(pn, 58.4, 45.6) }

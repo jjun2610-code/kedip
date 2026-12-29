@@ -114,3 +114,8 @@ Dikembangkan pada menu yang ada: **Foto Cepat** dan pemilih foto di form **Data 
 - Cap dan tanda tangan kepala sekolah kini berdekatan (saling menyentuh) di kiri blok teks "Mengetahui"; teks nama dan NIP tidak tertimpa.
 - Logo sekolah memenuhi lingkaran kepala kartu sampai ke tepi (tanpa cincin putih). Tepi transparan/putih polos pada logo, cap, dan tanda tangan dipangkas otomatis (`contentBox`).
 - Diuji secara visual di browser dengan aset sintetis (logo bulat berbingkai transparan, cap, tanda tangan). Belum diuji dengan logo, cap, dan tanda tangan asli sekolah.
+
+## Kartu: cap/tanda tangan tidak menindih, logo tidak dipotong
+- Cap (rata kanan) dan tanda tangan (rata kiri) kini bersebelahan dengan jarak sekitar 1 mm; tidak saling menindih dan tidak menyentuh nama.
+- Logo sekolah digambar dengan bentuk aslinya: tanpa potongan lingkaran dan tanpa alas putih. Logo JPG berlatar putih dibersihkan (putih yang tersambung ke tepi dibuat transparan, `cleanLogo`); logo PNG transparan dipakai apa adanya.
+- Diuji visual dengan aset sintetis (logo PNG transparan dan logo JPG berlatar putih). Belum diuji dengan aset asli sekolah.
