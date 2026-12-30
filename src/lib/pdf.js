@@ -59,7 +59,7 @@ export async function pdfRecap({ settings: st, logoUrl, title, periodLabel, clas
     columnStyles: { 0: { cellWidth: 10 }, 3: { cellWidth: 10 } }, margin: { left: 14, right: 14 },
   })
   signatures(doc, st, teacher, doc.lastAutoTable.finalY + 8)
-  downloadBlob(doc.output('blob'), `rekap-presensi-${(className || 'semua').replace(/\W+/g, '')}.pdf`)
+  await downloadBlob(doc.output('blob'), `rekap-presensi-${(className || 'semua').replace(/\W+/g, '')}.pdf`)
 }
 
 // Buku presensi bulanan (matriks tanggal)
@@ -88,7 +88,7 @@ export async function pdfBook({ settings: st, logoUrl, className, year, month, s
   })
   doc.setFontSize(7).text('Keterangan: H=Hadir, T=Terlambat, S=Sakit, I=Izin, A=Alfa, C=Cabut. Kolom abu-abu = bukan hari sekolah/libur. Hdr = Hadir + Terlambat.', 8, doc.lastAutoTable.finalY + 4)
   signatures(doc, st, teacher, doc.lastAutoTable.finalY + 10)
-  downloadBlob(doc.output('blob'), `buku-presensi-${className.replace(/\W+/g, '')}-${year}-${pad(month)}.pdf`)
+  await downloadBlob(doc.output('blob'), `buku-presensi-${className.replace(/\W+/g, '')}-${year}-${pad(month)}.pdf`)
 }
 
 export async function pdfCredentials(rows, st) {
@@ -96,5 +96,5 @@ export async function pdfCredentials(rows, st) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   doc.setFontSize(13).text(`Akun Siswa KEDIP - ${st.school_name}`, 14, 16)
   autoTable(doc, { startY: 22, head: [['Nama', 'Username', 'Password']], body: rows.map((r) => [r.nama, r.username, r.password]), styles: { fontSize: 10 } })
-  downloadBlob(doc.output('blob'), 'akun-siswa-kedip.pdf')
+  await downloadBlob(doc.output('blob'), 'akun-siswa-kedip.pdf')
 }

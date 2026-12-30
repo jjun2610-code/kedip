@@ -136,3 +136,6 @@ Dikembangkan pada menu yang ada: **Foto Cepat** dan pemilih foto di form **Data 
 - Tombol/gestur kembali (plugin @capacitor/app): selain di beranda kembali ke halaman sebelumnya (atau ke Dasbor/Portal bila tidak ada riwayat); di beranda perlu dua kali ketuk dalam 2 detik untuk keluar. Aturan diuji dengan unit test (`back.test.mjs`). Belum diuji di perangkat Android (APK belum dibangun dari sini). Dialog/modal yang terbuka belum ditutup oleh tombol kembali.
 
 Koreksi versi: keputusan akhir pemilik, versi dilanjutkan ke **1.2.0 (kode 4)** (bukan reset ke 1.0.0), sehingga APK baru dapat dipasang di atas 1.1.1 tanpa mencopot dan rilis lama tidak perlu dihapus. Riwayat pembaruan tetap dikosongkan: workflow rilis tidak lagi menyimpan riwayat dan kartu "Riwayat pembaruan" disembunyikan bila kosong.
+
+## Unduh berkas di aplikasi Android (1.2.1)
+Penyebab: WebView Android tidak mengunduh tautan blob dan tidak punya navigator.share. Perbaikan: di aplikasi Android berkas ditulis ke cache (plugin Filesystem) lalu dibuka lewat lembar Bagikan (plugin Share); di peramban tetap unduhan biasa. Diuji: build produksi, `npm test` 72/72. TIDAK diuji di perangkat Android (butuh APK 1.2.1 dibuat lewat GitHub Actions).

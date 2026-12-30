@@ -9,7 +9,7 @@ export async function writeXlsx(rows, columns, filename, sheet = 'Data') {
     return { value: v == null ? '' : typeof v === 'number' ? v : String(v), type: typeof v === 'number' ? Number : String }
   }))
   const blob = await writeExcelFile([header, ...body], { sheet, columns: columns.map((c) => ({ width: c.width || 16 })) })
-  downloadBlob(blob, filename)
+  await downloadBlob(blob, filename)
 }
 
 export async function readSheet(file) {

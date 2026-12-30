@@ -60,14 +60,32 @@ export function chunk(arr, size) {
   return out
 }
 
+// Aplikasi Android (WebView) tidak mengunduh tautan blob dan tidak punya navigator.share.
+// Di sana berkas ditulis ke cache aplikasi lalu dibuka lewat lembar "Bagikan" (simpan ke Drive/Berkas, atau buka di aplikasi lain).
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result).split(',')[1] || '')
+    r.onerror = () => reject(r.error || new Error('Gagal membaca berkas'))
+    r.readAsDataURL(blob)
+  })
+}
+
+async function saveNative(blob, name) {
+  const [{ Filesystem, Directory }, { Share }] = await Promise.all([import('@capacitor/filesystem'), import('@capacitor/share')])
+  const res = await Filesystem.writeFile({ path: name, data: await blobToBase64(blob), directory: Directory.Cache, recursive: true })
+  try { await Share.share({ title: name, url: res.uri, dialogTitle: 'Simpan atau buka berkas' }) }
+  catch (e) { if (!/cancel/i.test(String(e?.message || e))) throw e }
+}
+
 export async function downloadBlob(blob, name) {
-  // Aplikasi Android (WebView) sering tidak mengunduh tautan blob; di sana pakai lembar "Bagikan" agar berkas dapat disimpan/dibuka.
-  try {
-    if (isNative && typeof File !== 'undefined' && navigator.canShare) {
-      const file = new File([blob], name, { type: blob.type || 'application/octet-stream' })
-      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return }
+  if (isNative) {
+    try { await saveNative(blob, name) } catch (e) {
+      if (/not implemented|unimplemented|not available/i.test(String(e?.message || e))) throw new Error('Unduh berkas butuh aplikasi Android versi terbaru. Perbarui aplikasi di menu Aplikasi HP.')
+      throw e
     }
-  } catch (e) { if (e?.name === 'AbortError') return }
+    return
+  }
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = name
