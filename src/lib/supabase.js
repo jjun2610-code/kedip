@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { downloadBlob } from './utils'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -148,7 +149,7 @@ export async function driveFileAsFile(fileId, name = 'foto.jpg') {
   return new File([b], name, { type: b.type || 'image/jpeg' })
 }
 export async function downloadDriveFile(fileId, filename) {
-  const url = await driveFileUrl(fileId)
-  if (!url) throw new Error('Berkas tidak dapat diambil')
-  const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove()
+  const blob = await driveFileBlob(fileId)
+  if (!blob) throw new Error('Berkas tidak dapat diambil')
+  await downloadBlob(blob, filename)
 }
