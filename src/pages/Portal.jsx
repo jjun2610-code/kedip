@@ -13,6 +13,7 @@ export default function Portal() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    if (!profile.student_id) return
     supabase.from('kedip_students').select('id, full_name, nisn, photo_path, photo_file_id, kedip_classes(name)').eq('id', profile.student_id).maybeSingle().then(({ data }) => setStu(data))
   }, [profile.student_id])
   useEffect(() => {

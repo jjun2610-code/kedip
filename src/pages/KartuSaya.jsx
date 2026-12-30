@@ -22,6 +22,7 @@ export default function KartuSaya() {
   useEffect(() => {
     let alive = true
     ;(async () => {
+      if (!profile.student_id) { setError('Akun Anda belum terhubung ke data siswa. Hubungi admin sekolah.'); setLoading(false); return }
       const { data, error } = await supabase.from('kedip_students').select('id, full_name, nisn, qr_id, photo_path, photo_file_id, birth_place, birth_date').eq('id', profile.student_id).maybeSingle()
       if (error) { setError(errMsg(error)); setLoading(false); return }
       if (data && alive) setCard({ ...data, qr: await QRCode.toDataURL(qrLink(data.qr_id), { width: 300, margin: 1, errorCorrectionLevel: 'M' }), photo: await studentPhotoSrc(data) })
