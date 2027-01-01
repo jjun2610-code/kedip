@@ -139,3 +139,6 @@ Koreksi versi: keputusan akhir pemilik, versi dilanjutkan ke **1.2.0 (kode 4)** 
 
 ## Unduh berkas di aplikasi Android (1.2.1)
 Penyebab: WebView Android tidak mengunduh tautan blob dan tidak punya navigator.share. Perbaikan: di aplikasi Android berkas ditulis ke cache (plugin Filesystem) lalu dibuka lewat lembar Bagikan (plugin Share); di peramban tetap unduhan biasa. Diuji: build produksi, `npm test` 72/72. TIDAK diuji di perangkat Android (butuh APK 1.2.1 dibuat lewat GitHub Actions).
+
+## Status Cabut dihapus (migrasi 025)
+Status presensi CABUT dihapus dari aplikasi dan database (constraint, kedip_dashboard, kedip_recap, kedip_set_attendance). Sebelum migrasi: 0 baris berstatus CABUT. Diuji dalam transaksi yang dibatalkan: CABUT ditolak, ALFA diterima, rekap dan dashboard berjalan tanpa kolom cabut. Status tersisa: Hadir, Terlambat, Sakit, Izin, Alfa.

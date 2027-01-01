@@ -5,7 +5,6 @@ export const STATUS = {
   SAKIT: { label: 'Sakit', short: 'S', cls: 'bg-teal-100 text-teal-800 border-teal-300', bar: '#14b8a6' },
   IZIN: { label: 'Izin', short: 'I', cls: 'bg-violet-100 text-violet-800 border-violet-300', bar: '#8b5cf6' },
   ALFA: { label: 'Alfa', short: 'A', cls: 'bg-red-100 text-red-800 border-red-300', bar: '#ef4444' },
-  CABUT: { label: 'Cabut', short: 'C', cls: 'bg-slate-200 text-slate-800 border-slate-400', bar: '#64748b' },
 }
 export const STATUS_KEYS = Object.keys(STATUS)
 
