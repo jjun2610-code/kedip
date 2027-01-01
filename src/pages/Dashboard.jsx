@@ -140,7 +140,7 @@ export default function Dashboard() {
             <Stat label="Terlambat" value={c.TERLAMBAT || 0} tone="amber" icon={Clock} onClick={() => setDetail({ title: 'Terlambat', statuses: ['TERLAMBAT'] })} />
             <Stat label="Sakit" value={c.SAKIT || 0} tone="teal" icon={HeartPulse} onClick={() => setDetail({ title: 'Sakit', statuses: ['SAKIT'] })} />
             <Stat label="Izin" value={c.IZIN || 0} tone="violet" icon={FileText} onClick={() => setDetail({ title: 'Izin', statuses: ['IZIN'] })} />
-            <Stat label="Alfa / Cabut" value={`${c.ALFA || 0} / ${c.CABUT || 0}`} tone="red" icon={UserX} onClick={() => setDetail({ title: 'Alfa dan Cabut', statuses: ['ALFA', 'CABUT'] })} />
+            <Stat label="Alfa" value={c.ALFA || 0} tone="red" icon={UserX} onClick={() => setDetail({ title: 'Alfa', statuses: ['ALFA'] })} />
             <Stat label="Belum tercatat" value={unrecorded} tone={unrecorded ? 'red' : 'slate'} icon={HelpCircle} onClick={() => setDetail({ title: 'Belum tercatat', kind: 'belum' })} />
           </div>
           {detail && <DetailModal spec={detail} date={date} onClose={() => setDetail(null)} onOpenPresensi={() => nav('/presensi')} />}
@@ -156,14 +156,14 @@ export default function Dashboard() {
             {d.by_class.length === 0 ? <Empty>Belum ada kelas.</Empty> : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[520px]">
-                  <thead><tr><th className="th">Kelas</th><th className="th">Siswa</th>{['HADIR', 'TERLAMBAT', 'SAKIT', 'IZIN', 'ALFA', 'CABUT'].map((k) => <th key={k} className="th">{STATUS[k].short}</th>)}<th className="th">Kehadiran</th></tr></thead>
+                  <thead><tr><th className="th">Kelas</th><th className="th">Siswa</th>{['HADIR', 'TERLAMBAT', 'SAKIT', 'IZIN', 'ALFA'].map((k) => <th key={k} className="th">{STATUS[k].short}</th>)}<th className="th">Kehadiran</th></tr></thead>
                   <tbody>
                     {d.by_class.map((r) => {
                       const pct = r.total ? Math.round(((r.hadir + r.terlambat) / r.total) * 100) : 0
                       return (
                         <tr key={r.id} className="border-t border-slate-100">
                           <td className="td font-semibold">{r.name}</td><td className="td">{r.total}</td>
-                          <td className="td">{r.hadir}</td><td className="td">{r.terlambat}</td><td className="td">{r.sakit}</td><td className="td">{r.izin}</td><td className="td">{r.alfa}</td><td className="td">{r.cabut}</td>
+                          <td className="td">{r.hadir}</td><td className="td">{r.terlambat}</td><td className="td">{r.sakit}</td><td className="td">{r.izin}</td><td className="td">{r.alfa}</td>
                           <td className="td w-32"><div className="h-2 rounded-full bg-brand-100"><div className="h-2 rounded-full bg-brand-500" style={{ width: `${pct}%` }} /></div><span className="text-xs text-slate-500">{pct}%</span></td>
                         </tr>
                       )

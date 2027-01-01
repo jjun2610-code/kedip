@@ -59,7 +59,7 @@ export default function Rekap() {
     await writeXlsx(rows, [
       { header: 'Nama', value: 'full_name', width: 28 }, { header: 'NISN', value: 'nisn' }, { header: 'L/P', value: 'gender', width: 6 }, { header: 'Kelas', value: 'class_name', width: 8 },
       { header: 'Hadir', value: 'hadir', width: 8 }, { header: 'Terlambat', value: 'terlambat', width: 10 }, { header: 'Sakit', value: 'sakit', width: 8 }, { header: 'Izin', value: 'izin', width: 8 },
-      { header: 'Alfa', value: 'alfa', width: 8 }, { header: 'Cabut', value: 'cabut', width: 8 }, { header: 'Hari efektif', value: () => days, width: 12 }, { header: '% Hadir', value: (r) => pct(r), width: 10 },
+      { header: 'Alfa', value: 'alfa', width: 8 }, { header: 'Hari efektif', value: () => days, width: 12 }, { header: '% Hadir', value: (r) => pct(r), width: 10 },
     ], `rekap-presensi-${f}_${t}.xlsx`, 'Rekap')
   }
   const exportPdf = async () => {
@@ -107,11 +107,11 @@ export default function Rekap() {
         {loading ? <Loading /> : rows.length === 0 ? <Empty>Tidak ada data.</Empty> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px]">
-              <thead><tr><th className="th">Nama</th><th className="th">Kelas</th>{['HADIR', 'TERLAMBAT', 'SAKIT', 'IZIN', 'ALFA', 'CABUT'].map((k) => <th key={k} className="th" title={STATUS[k].label}>{STATUS[k].short}</th>)}<th className="th">% Hadir</th></tr></thead>
+              <thead><tr><th className="th">Nama</th><th className="th">Kelas</th>{['HADIR', 'TERLAMBAT', 'SAKIT', 'IZIN', 'ALFA'].map((k) => <th key={k} className="th" title={STATUS[k].label}>{STATUS[k].short}</th>)}<th className="th">% Hadir</th></tr></thead>
               <tbody>{rows.map((r) => (
                 <tr key={r.student_id} className="cursor-pointer border-t border-slate-100 hover:bg-slate-50" onClick={() => openDetail(r)}>
                   <td className="td font-medium">{r.full_name}</td><td className="td">{r.class_name}</td>
-                  <td className="td">{r.hadir}</td><td className="td">{r.terlambat}</td><td className="td">{r.sakit}</td><td className="td">{r.izin}</td><td className={cx('td', r.alfa && 'font-bold text-red-600')}>{r.alfa}</td><td className="td">{r.cabut}</td>
+                  <td className="td">{r.hadir}</td><td className="td">{r.terlambat}</td><td className="td">{r.sakit}</td><td className="td">{r.izin}</td><td className={cx('td', r.alfa && 'font-bold text-red-600')}>{r.alfa}</td>
                   <td className="td font-semibold">{pct(r)}%</td></tr>))}</tbody>
             </table>
           </div>

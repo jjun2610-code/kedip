@@ -53,8 +53,8 @@ export async function pdfRecap({ settings: st, logoUrl, title, periodLabel, clas
   const y = header(doc, st, logo, title, [`Kelas: ${className || 'Semua kelas'}`, `Periode: ${periodLabel}`, `Tahun ajaran ${st.academic_year} - Semester ${st.semester === 1 ? 'Ganjil' : 'Genap'}   |   Hari efektif: ${schoolDays}`])
   autoTable(doc, {
     startY: y,
-    head: [['No', 'Nama', 'NISN', 'L/P', 'Kelas', 'H', 'T', 'S', 'I', 'A', 'C', '% Hadir']],
-    body: rows.map((r, i) => [i + 1, r.full_name, r.nisn || '-', r.gender, r.class_name || '-', r.hadir, r.terlambat, r.sakit, r.izin, r.alfa, r.cabut, schoolDays ? Math.round(((r.hadir + r.terlambat) / schoolDays) * 100) + '%' : '-']),
+    head: [['No', 'Nama', 'NISN', 'L/P', 'Kelas', 'H', 'T', 'S', 'I', 'A', '% Hadir']],
+    body: rows.map((r, i) => [i + 1, r.full_name, r.nisn || '-', r.gender, r.class_name || '-', r.hadir, r.terlambat, r.sakit, r.izin, r.alfa, schoolDays ? Math.round(((r.hadir + r.terlambat) / schoolDays) * 100) + '%' : '-']),
     styles: { fontSize: 8, cellPadding: 1.4 }, headStyles: { fillColor: [4, 120, 87] }, theme: 'grid',
     columnStyles: { 0: { cellWidth: 10 }, 3: { cellWidth: 10 } }, margin: { left: 14, right: 14 },
   })
@@ -74,19 +74,19 @@ export async function pdfBook({ settings: st, logoUrl, className, year, month, s
   const map = new Map(records.map((r) => [`${r.student_id}|${r.att_date}`, r.status]))
   const y = header(doc, st, logo, 'BUKU PRESENSI SISWA', [`Kelas: ${className}`, `Bulan: ${monthName(month)} ${year}`, `Tahun ajaran ${st.academic_year} - Semester ${st.semester === 1 ? 'Ganjil' : 'Genap'}`])
   const body = students.map((s, i) => {
-    const cnt = { HADIR: 0, TERLAMBAT: 0, SAKIT: 0, IZIN: 0, ALFA: 0, CABUT: 0 }
+    const cnt = { HADIR: 0, TERLAMBAT: 0, SAKIT: 0, IZIN: 0, ALFA: 0 }
     const cells = dates.map((d) => { const v = map.get(`${s.id}|${d}`); if (v) cnt[v]++; return v ? STATUS[v].short : '' })
-    return [i + 1, s.full_name, s.gender, ...cells, cnt.HADIR + cnt.TERLAMBAT, cnt.SAKIT, cnt.IZIN, cnt.ALFA, cnt.CABUT]
+    return [i + 1, s.full_name, s.gender, ...cells, cnt.HADIR + cnt.TERLAMBAT, cnt.SAKIT, cnt.IZIN, cnt.ALFA]
   })
   autoTable(doc, {
     startY: y,
-    head: [['No', 'Nama', 'L/P', ...dates.map((d) => String(Number(d.slice(8)))), 'Hdr', 'S', 'I', 'A', 'C']],
+    head: [['No', 'Nama', 'L/P', ...dates.map((d) => String(Number(d.slice(8)))), 'Hdr', 'S', 'I', 'A']],
     body, theme: 'grid', styles: { fontSize: 6.5, cellPadding: 0.8, halign: 'center', lineWidth: 0.1 },
     headStyles: { fillColor: [4, 120, 87], fontSize: 6.5 }, margin: { left: 8, right: 8 },
     columnStyles: { 0: { cellWidth: 6 }, 1: { halign: 'left', cellWidth: 44 }, 2: { cellWidth: 6 } },
     didParseCell: (h) => { if (h.section === 'body' && h.column.index >= 3 && h.column.index < 3 + nDays && isOff(dates[h.column.index - 3])) h.cell.styles.fillColor = [226, 232, 240] },
   })
-  doc.setFontSize(7).text('Keterangan: H=Hadir, T=Terlambat, S=Sakit, I=Izin, A=Alfa, C=Cabut. Kolom abu-abu = bukan hari sekolah/libur. Hdr = Hadir + Terlambat.', 8, doc.lastAutoTable.finalY + 4)
+  doc.setFontSize(7).text('Keterangan: H=Hadir, T=Terlambat, S=Sakit, I=Izin, A=Alfa. Kolom abu-abu = bukan hari sekolah/libur. Hdr = Hadir + Terlambat.', 8, doc.lastAutoTable.finalY + 4)
   signatures(doc, st, teacher, doc.lastAutoTable.finalY + 10)
   await downloadBlob(doc.output('blob'), `buku-presensi-${className.replace(/\W+/g, '')}-${year}-${pad(month)}.pdf`)
 }
