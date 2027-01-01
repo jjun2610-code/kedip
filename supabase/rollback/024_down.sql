@@ -1,0 +1,2 @@
+-- Kembali ke definisi 022 (jenis 'activity' memakai "delete" tanpa WHERE; gagal lewat API). Tidak disarankan.
+-- Ambil definisi dari supabase/migrations/20261229_022_kedip_bersih_riwayat.sql
