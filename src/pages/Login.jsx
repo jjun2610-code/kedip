@@ -61,6 +61,9 @@ export default function Login() {
             <a className="mt-4 flex items-center justify-center gap-2 text-sm font-medium text-brand-700" href={`https://wa.me/${info.wa_help.replace(/\D/g, '')}`} target="_blank" rel="noreferrer"><MessageCircle size={16} /> Lupa password? Hubungi bantuan</a>
           )}
         </form>
+        <p className="mt-4 text-center text-xs text-brand-800">
+          Pembuat aplikasi: <a className="font-semibold underline" href="mailto:jjun2610@gmail.com">jjun2610@gmail.com</a>
+        </p>
       </div>
     </div>
   )
