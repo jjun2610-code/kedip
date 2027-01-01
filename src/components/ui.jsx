@@ -133,7 +133,7 @@ export function Pager({ page, pageSize, total, onPage }) {
   )
 }
 
-export function Stat({ label, value, tone = 'blue', icon: Icon }) {
+export function Stat({ label, value, tone = 'blue', icon: Icon, onClick, hint }) {
   const tones = {
     blue: ['bg-brand-100 text-brand-700', 'text-brand-900'], green: ['bg-emerald-100 text-emerald-700', 'text-emerald-700'],
     amber: ['bg-amber-100 text-amber-700', 'text-amber-600'], teal: ['bg-teal-100 text-teal-700', 'text-teal-700'],
@@ -141,10 +141,12 @@ export function Stat({ label, value, tone = 'blue', icon: Icon }) {
     slate: ['bg-slate-100 text-slate-600', 'text-slate-900'],
   }
   const [chip, txt] = tones[tone] || tones.blue
-  return (
-    <div className="card flex items-center gap-3 !p-3">
+  const body = (
+    <>
       {Icon && <div className={cx('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', chip)}><Icon size={22} /></div>}
       <div className="min-w-0"><div className="text-xs font-medium leading-tight text-slate-500">{label}</div><div className={cx('text-2xl font-extrabold leading-tight', txt)}>{value ?? '-'}</div></div>
-    </div>
+    </>
   )
+  if (!onClick) return <div className="card flex items-center gap-3 !p-3">{body}</div>
+  return <button type="button" onClick={onClick} title={hint} aria-label={`${label}: ${value ?? '-'}. ${hint || 'Lihat rincian'}`} className="card flex w-full items-center gap-3 !p-3 text-left transition hover:border-brand-300 hover:shadow-md active:scale-[.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">{body}</button>
 }

@@ -1,9 +1,11 @@
 import { useEffect, useState, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Users, UserCheck, Clock, HeartPulse, FileText, HelpCircle, GraduationCap, RefreshCw, School, Activity, UserX } from 'lucide-react'
 import { supabase, errMsg } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { todayStr, fmtDate, fmtTime, STATUS, STATUS_KEYS } from '../lib/utils'
-import { PageTitle, Stat, Loading, ErrorBox, Empty, StatusBadge } from '../components/ui'
+import { fetchAll } from '../lib/hooks'
+import { PageTitle, Stat, Loading, ErrorBox, Empty, StatusBadge, Modal } from '../components/ui'
 
 function TrendChart({ data }) {
   if (!data.length) return <Empty>Belum ada data presensi pada 30 hari terakhir.</Empty>
@@ -41,8 +43,57 @@ function Donut({ counts, total }) {
   )
 }
 
+// Rincian siswa untuk satu kartu statistik. Cakupan mengikuti hak akses (RLS): wali kelas hanya melihat kelasnya.
+function DetailModal({ spec, date, onClose, onOpenPresensi }) {
+  const [rows, setRows] = useState(null)
+  const [err, setErr] = useState(null)
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      try {
+        let out
+        if (spec.kind === 'belum') {
+          const [studs, att] = await Promise.all([
+            fetchAll(() => supabase.from('kedip_students').select('id, full_name, kedip_classes(name)').eq('status', 'AKTIF').order('full_name')),
+            fetchAll(() => supabase.from('kedip_attendance').select('id, student_id').eq('att_date', date).order('id')),
+          ])
+          const have = new Set(att.map((a) => a.student_id))
+          out = studs.filter((s) => !have.has(s.id)).map((s) => ({ id: s.id, name: s.full_name, cls: s.kedip_classes?.name || '-', status: null }))
+        } else {
+          const data = await fetchAll(() => supabase.from('kedip_attendance').select('id, status, check_in, method, kedip_students!inner(full_name, status, kedip_classes(name))').eq('att_date', date).in('status', spec.statuses).eq('kedip_students.status', 'AKTIF').order('id'))
+          out = data.map((a) => ({ id: a.id, name: a.kedip_students?.full_name, cls: a.kedip_students?.kedip_classes?.name || '-', status: a.status, time: a.check_in, method: a.method }))
+        }
+        out.sort((x, y) => String(x.cls).localeCompare(String(y.cls), 'id', { numeric: true }) || String(x.name).localeCompare(String(y.name), 'id'))
+        if (alive) setRows(out)
+      } catch (e) { if (alive) setErr(errMsg(e)) }
+    })()
+    return () => { alive = false }
+  }, [spec, date])
+  return (
+    <Modal title={`${spec.title} · ${fmtDate(date, false)}`} onClose={onClose} wide
+      footer={<><button className="btn-secondary" onClick={onClose}>Tutup</button><button className="btn-primary" onClick={onOpenPresensi}>Buka Presensi</button></>}>
+      <ErrorBox error={err} />
+      {!rows && !err ? <Loading /> : rows && (rows.length === 0 ? <Empty>Tidak ada siswa pada kategori ini.</Empty> : (
+        <>
+          <p className="mb-2 text-sm text-slate-500">{rows.length} siswa</p>
+          <ul className="divide-y divide-brand-50">
+            {rows.map((r) => (
+              <li key={r.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                <div className="min-w-0"><div className="truncate font-semibold text-brand-900">{r.name}</div><div className="text-xs text-slate-500">Kelas {r.cls}{r.time ? ` · ${fmtTime(r.time)}` : ''}{r.method ? ` · ${r.method}` : ''}</div></div>
+                {r.status ? <StatusBadge status={r.status} /> : <span className="rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">Belum tercatat</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      ))}
+    </Modal>
+  )
+}
+
 export default function Dashboard() {
   const { tz, role, profile } = useAuth()
+  const nav = useNavigate()
+  const [detail, setDetail] = useState(null)
   const [date, setDate] = useState(todayStr(tz))
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
@@ -80,16 +131,19 @@ export default function Dashboard() {
             <div className="text-sm text-brand-50">{(c.HADIR || 0) + (c.TERLAMBAT || 0)} dari {d.students} siswa hadir · {profile?.full_name}</div>
           </div>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat label="Jumlah siswa" value={d.students} icon={Users} />
-            {d.teachers != null ? <Stat label="Jumlah guru" value={d.teachers} icon={GraduationCap} /> : <Stat label="Sudah tercatat" value={d.recorded} icon={FileText} />}
-            <Stat label="Jumlah kelas" value={d.by_class.length} icon={School} />
-            <Stat label="Hadir" value={c.HADIR || 0} tone="green" icon={UserCheck} />
-            <Stat label="Terlambat" value={c.TERLAMBAT || 0} tone="amber" icon={Clock} />
-            <Stat label="Sakit" value={c.SAKIT || 0} tone="teal" icon={HeartPulse} />
-            <Stat label="Izin" value={c.IZIN || 0} tone="violet" icon={FileText} />
-            <Stat label="Alfa / Cabut" value={`${c.ALFA || 0} / ${c.CABUT || 0}`} tone="red" icon={UserX} />
-            <Stat label="Belum tercatat" value={unrecorded} tone={unrecorded ? 'red' : 'slate'} icon={HelpCircle} />
+            <Stat label="Jumlah siswa" value={d.students} icon={Users} onClick={() => nav('/siswa')} hint="Buka data siswa" />
+            {d.teachers != null
+              ? <Stat label="Jumlah guru" value={d.teachers} icon={GraduationCap} onClick={role === 'ADMIN' ? () => nav('/guru') : undefined} hint="Buka data guru" />
+              : <Stat label="Sudah tercatat" value={d.recorded} icon={FileText} onClick={() => setDetail({ title: 'Sudah tercatat', statuses: STATUS_KEYS })} />}
+            <Stat label="Jumlah kelas" value={d.by_class.length} icon={School} onClick={() => (role === 'GURU' ? document.getElementById('rekap-kelas')?.scrollIntoView({ behavior: 'smooth' }) : nav('/kelas'))} hint={role === 'GURU' ? 'Lihat rekap kelas' : 'Buka data kelas'} />
+            <Stat label="Hadir" value={c.HADIR || 0} tone="green" icon={UserCheck} onClick={() => setDetail({ title: 'Hadir', statuses: ['HADIR'] })} />
+            <Stat label="Terlambat" value={c.TERLAMBAT || 0} tone="amber" icon={Clock} onClick={() => setDetail({ title: 'Terlambat', statuses: ['TERLAMBAT'] })} />
+            <Stat label="Sakit" value={c.SAKIT || 0} tone="teal" icon={HeartPulse} onClick={() => setDetail({ title: 'Sakit', statuses: ['SAKIT'] })} />
+            <Stat label="Izin" value={c.IZIN || 0} tone="violet" icon={FileText} onClick={() => setDetail({ title: 'Izin', statuses: ['IZIN'] })} />
+            <Stat label="Alfa / Cabut" value={`${c.ALFA || 0} / ${c.CABUT || 0}`} tone="red" icon={UserX} onClick={() => setDetail({ title: 'Alfa dan Cabut', statuses: ['ALFA', 'CABUT'] })} />
+            <Stat label="Belum tercatat" value={unrecorded} tone={unrecorded ? 'red' : 'slate'} icon={HelpCircle} onClick={() => setDetail({ title: 'Belum tercatat', kind: 'belum' })} />
           </div>
+          {detail && <DetailModal spec={detail} date={date} onClose={() => setDetail(null)} onOpenPresensi={() => nav('/presensi')} />}
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <div className="card"><h2 className="mb-2 font-bold text-brand-900">Komposisi presensi</h2><Donut counts={c} total={d.students} /></div>
             <div className="card"><h2 className="mb-2 flex items-center gap-2 font-bold text-brand-900"><Activity size={18} /> Aktivitas terbaru</h2>
@@ -97,7 +151,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="card mt-4"><h2 className="mb-2 font-bold text-brand-900">Tren kehadiran (30 hari)</h2><TrendChart data={d.trend} /></div>
-          <div className="card mt-4 !p-0">
+          <div id="rekap-kelas" className="card mt-4 !p-0">
             <h2 className="p-4 pb-2 font-bold text-brand-900">Rekap per kelas</h2>
             {d.by_class.length === 0 ? <Empty>Belum ada kelas.</Empty> : (
               <div className="overflow-x-auto">
