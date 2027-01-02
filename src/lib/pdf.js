@@ -100,10 +100,12 @@ export async function pdfBook({ settings: st, className, year, month, students, 
   const nDays = new Date(Date.UTC(year, month, 0)).getUTCDate()
   const pad = (n) => String(n).padStart(2, '0')
   const all = Array.from({ length: nDays }, (_, i) => `${year}-${pad(month)}-${pad(i + 1)}`)
-  const isOff = (d) => !st.school_days.includes(((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1) || holidays.has(d)
-  const dates = all.filter((d) => !isOff(d))
+  const isWeekend = (d) => !st.school_days.includes(((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1)
+  // Kolom = hari sekolah + hari libur yang jatuh pada hari sekolah (ditandai merah). Akhir pekan tidak dimuat.
+  const dates = all.filter((d) => !isWeekend(d))
   const cols = dates.length ? dates : all
   const n = cols.length
+  const isHol = cols.map((d) => holidays.has(d))
   const map = new Map(records.map((r) => [`${r.student_id}|${r.att_date}`, r.status]))
 
   let y = drawKop(doc, st, logo)
@@ -115,35 +117,53 @@ export async function pdfBook({ settings: st, className, year, month, students, 
   info('Wali Kelas', teacher?.full_name || '-', 12, y + 4.6); info('Tahun Ajaran', `${st.academic_year} (${semLabel(st)})`, 120, y + 4.6)
   y += 8
 
+  // Warna mengikuti aplikasi: hadir hijau, terlambat kuning tua, sakit hijau-biru, izin ungu, alfa merah.
+  const CLR = { HADIR: [22, 163, 74], TERLAMBAT: [180, 110, 0], SAKIT: [13, 148, 136], IZIN: [124, 58, 237], ALFA: [220, 38, 38] }
+  const HOL = [252, 165, 165]
+  // Rekap: hanya H (centang), S, I, A. Terlambat (T) tidak dihitung di rekap.
+  const blankCells = () => cols.map((_, i) => ({ content: '', styles: isHol[i] ? { fillColor: HOL } : {} }))
   const body = students.map((s, i) => {
-    const cnt = { SAKIT: 0, IZIN: 0, ALFA: 0 }
-    const cells = cols.map((d) => { const v = map.get(`${s.id}|${d}`); if (v && cnt[v] !== undefined) cnt[v]++; return v ? STATUS[v].short : '' })
-    return [i + 1, s.full_name, ...cells, cnt.SAKIT || '', cnt.IZIN || '', cnt.ALFA || '', '']
+    const cnt = { HADIR: 0, SAKIT: 0, IZIN: 0, ALFA: 0 }
+    const cells = cols.map((d, ci) => {
+      const v = map.get(`${s.id}|${d}`)
+      if (holidays.has(d)) return { content: '', styles: { fillColor: HOL } }
+      if (v && cnt[v] !== undefined) cnt[v]++
+      if (!v) return ''
+      if (v === 'HADIR') return { content: '', _st: 'HADIR' }
+      return { content: STATUS[v].short, styles: { textColor: CLR[v], fontStyle: 'bold' } }
+    })
+    return [i + 1, s.full_name, ...cells, cnt.HADIR, cnt.SAKIT, cnt.IZIN, cnt.ALFA, '']
   })
-  const blank = () => ['', '', ...cols.map(() => ''), '', '', '', '']
-  body.push(blank(), blank())
+  body.push(['', '', ...blankCells(), '', '', '', '', ''], ['', '', ...blankCells(), '', '', '', '', ''])
 
-  const dayW = Math.min(7, 99 / n)
-  const nameW = 190 - 7 - 18 - 16 - dayW * n
-  const colStyles = { 0: { cellWidth: 7 }, 1: { halign: 'left', cellWidth: nameW, overflow: 'ellipsize' } }
+  const dayW = Math.min(6.2, 96 / n)
+  const nameW = 190 - 7 - 20 - 14 - dayW * n
+  const colStyles = { 0: { cellWidth: 7 }, 1: { halign: 'left', cellWidth: Math.max(nameW, 30), overflow: 'ellipsize' } }
   for (let i = 0; i < n; i++) colStyles[2 + i] = { cellWidth: dayW }
-  colStyles[2 + n] = { cellWidth: 6 }; colStyles[3 + n] = { cellWidth: 6 }; colStyles[4 + n] = { cellWidth: 6 }; colStyles[5 + n] = { cellWidth: 16 }
+  for (let k = 0; k < 4; k++) colStyles[2 + n + k] = { cellWidth: 5 }
+  colStyles[6 + n] = { cellWidth: 14 }
 
   autoTable(doc, {
     startY: y, theme: 'grid', margin: { left: 10, right: 10 },
     head: [
-      [{ content: 'NO', rowSpan: 4 }, { content: 'PERTEMUAN KE', rowSpan: 2 }, { content: 'Kehadiran Siswa', colSpan: n }, { content: 'Jumlah absensi', colSpan: 3, rowSpan: 3 }, { content: 'Ket', rowSpan: 4 }],
-      cols.map((_, i) => String(i + 1)),
-      [{ content: 'TANGGAL' }, ...cols.map((d) => String(Number(d.slice(8))))],
-      [{ content: 'NAMA SISWA' }, ...cols.map(() => ''), 'S', 'I', 'A'],
+      [{ content: 'NO', rowSpan: 2 }, { content: 'NAMA SISWA', rowSpan: 2 }, { content: `${monthName(month)} ${year}`, colSpan: n }, { content: 'Jumlah Absensi', colSpan: 4 }, { content: 'Ket', rowSpan: 2 }],
+      [...cols.map((d, i) => ({ content: String(Number(d.slice(8))), styles: isHol[i] ? { fillColor: [220, 38, 38], textColor: [255, 255, 255] } : {} })), 'H', 'S', 'I', 'A'],
     ],
     body,
     styles: { fontSize: 6.6, cellPadding: { top: 0.7, bottom: 0.7, left: 0.6, right: 0.6 }, halign: 'center', valign: 'middle', lineColor: [70, 70, 70], lineWidth: 0.15, textColor: INK, minCellHeight: 4.2 },
     headStyles: { fillColor: BEIGE, textColor: INK, fontStyle: 'bold', fontSize: 6.8 },
     columnStyles: colStyles,
+    didDrawCell: (d) => {
+      if (d.section !== 'body' || d.cell.raw?._st !== 'HADIR') return
+      const { x, y: cy, width, height } = d.cell
+      const cx = x + width / 2, cm = cy + height / 2
+      doc.setDrawColor(...CLR.HADIR).setLineWidth(0.3)
+      doc.line(cx - 1, cm, cx - 0.3, cm + 1); doc.line(cx - 0.3, cm + 1, cx + 1.2, cm - 1)
+      doc.setDrawColor(0, 0, 0)
+    },
   })
   const endY = doc.lastAutoTable.finalY
-  doc.setFontSize(7).setTextColor(...INK).text('Keterangan: H = Hadir, T = Terlambat, S = Sakit, I = Izin, A = Alfa. Kolom hanya memuat hari sekolah (tanpa akhir pekan dan hari libur).', 10, endY + 4)
+  doc.setFontSize(7).setTextColor(...INK).text('Keterangan: (centang) = Hadir, T = Terlambat, S = Sakit, I = Izin, A = Alfa. Kolom merah = hari libur. Rekap H menghitung centang saja; Terlambat (T) tidak dihitung di rekap.', 10, endY + 4)
   signatures(doc, st, teacher, endY + 10)
   await downloadBlob(doc.output('blob'), `absensi-${className.replace(/\W+/g, '')}-${year}-${pad(month)}.pdf`)
 }

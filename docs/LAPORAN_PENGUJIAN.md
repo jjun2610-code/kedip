@@ -149,3 +149,9 @@ Kop surat dapat diedit di Pengaturan > Sekolah (teks, NPSN/NSS/NIS, logo). Bawaa
 ## Kop surat tanpa kotak NPSN/NSS/NIS (2 Jan 2027)
 - Kotak NPSN/NSS/NIS dihapus dari kop PDF, dari editor kop (isian + pratinjau), dan dari bawaan. Kunci lama di database diabaikan.
 - Diuji: `npm test` 78 lulus; PDF buku presensi dan rekap dibuat ulang dan diperiksa secara visual (kop tanpa kotak, 1 halaman A4 portrait).
+
+## Buku presensi: format centang + hari libur merah (2 Jan 2027)
+- Kolom: NO, NAMA SISWA, tanggal (judul bulan di atas), Jumlah Absensi H/S/I/A, Ket. Hadir = centang hijau, T/S/I/A berwarna sesuai aplikasi.
+- Hari libur yang jatuh di hari sekolah tampil sebagai kolom merah (kosong). Akhir pekan tidak dimuat.
+- Rekap H hanya menghitung centang; Terlambat (T) tidak dihitung di rekap.
+- Diuji: npm test 78 lulus; PDF dibuat ulang dan diperiksa visual (1 halaman A4 portrait, libur 1, 13, 14 Jan merah).
