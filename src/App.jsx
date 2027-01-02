@@ -61,7 +61,7 @@ export default function App() {
               <Route path="/scan" element={<Guard roles={STAFF}><Scan /></Guard>} />
               <Route path="/presensi" element={<Guard roles={STAFF}><Presensi /></Guard>} />
               <Route path="/siswa" element={<Guard roles={STAFF}><Siswa /></Guard>} />
-              <Route path="/foto-cepat" element={<Guard roles={['ADMIN', 'GURU']}><FotoCepat /></Guard>} />
+              <Route path="/foto-cepat" element={<Guard roles={['ADMIN']}><FotoCepat /></Guard>} />
               <Route path="/kartu" element={<Guard roles={STAFF}><Kartu /></Guard>} />
               <Route path="/guru" element={<Guard roles={['ADMIN']}><Guru /></Guard>} />
               <Route path="/daftar-kartu" element={<Guard roles={['ADMIN', 'TU']} perm="siswa"><DaftarKartu /></Guard>} />

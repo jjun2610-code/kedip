@@ -6,7 +6,7 @@ export const MENU = [
   { to: '/scan', label: 'Scan', icon: ScanLine, roles: ['ADMIN', 'TU', 'GURU'] },
   { to: '/presensi', label: 'Presensi', icon: ClipboardCheck, roles: ['ADMIN', 'TU', 'GURU'] },
   { to: '/siswa', label: 'Data Siswa', icon: Users, roles: ['ADMIN', 'TU', 'GURU'] },
-  { to: '/foto-cepat', label: 'Foto Cepat', icon: Camera, roles: ['ADMIN', 'GURU'] },
+  { to: '/foto-cepat', label: 'Foto Cepat', icon: Camera, roles: ['ADMIN'] },
   { to: '/daftar-kartu', label: 'Daftar Kartu RFID', icon: Nfc, roles: ['ADMIN', 'TU'], perm: 'siswa' },
   { to: '/guru', label: 'Data Guru & Akun', icon: UserCog, roles: ['ADMIN'] },
   { to: '/kelas', label: 'Kelas', icon: School, roles: ['ADMIN', 'TU'], perm: 'kelas' },
