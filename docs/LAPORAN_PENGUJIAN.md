@@ -162,3 +162,8 @@ Kop surat dapat diedit di Pengaturan > Sekolah (teks, NPSN/NSS/NIS, logo). Bawaa
 ## Akun siswa: riwayat kelas, cetak rekap, akun lulus nonaktif (2 Jan 2027)
 - Migrasi 028: trigger menonaktifkan akun SISWA saat status siswa menjadi LULUS dan mengaktifkannya lagi bila kembali AKTIF. Diuji di transaksi yang dibatalkan: LULUS -> akun nonaktif; kembali AKTIF -> aktif; NONAKTIF -> tidak berubah. Saat migrasi tidak ada siswa berstatus LULUS, jadi tidak ada akun yang berubah. Rollback: supabase/rollback/028_down.sql.
 - Portal siswa: kartu "Riwayat kelas" (dari kedip_class_history, dibatasi RLS ke siswa itu sendiri) dan tombol "Cetak rekap" (PDF bulan terpilih, tanpa kop/logo). PDF diuji visual; layar Portal belum diuji dengan login siswa sungguhan.
+
+## Pilih kamera dan Foto Cepat khusus Admin (2 Jan 2027)
+- Scan QR dan kamera Foto Cepat/unggah foto: pilihan kamera (daftar kamera perangkat), pilihan diingat per perangkat. Bila kamera tersimpan hilang, kembali ke kamera bawaan.
+- Foto Cepat: menu dan rute hanya untuk ADMIN (sebelumnya ADMIN dan GURU).
+- Diuji: komponen kamera di browser dengan kamera palsu (daftar tampil, pilihan tersimpan, kamera tak valid tidak membuat galat); build dan 78 tes lulus. Pemilih kamera di halaman Scan (qr-scanner) hanya diuji lewat build, belum dengan kamera sungguhan.

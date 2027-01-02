@@ -29,7 +29,7 @@ export default function Scan() {
   const [busy, setBusy] = useState(false)
   const [camErr, setCamErr] = useState('')
   const [cams, setCams] = useState([])
-  const [camIdx, setCamIdx] = useState(0)
+  const [camId, setCamId] = useState('')
   const [manual, setManual] = useState('')
   const [manualMethod, setManualMethod] = useState(mode === 'RFID' ? 'RFID' : 'QR')
   const videoRef = useRef(null)
@@ -70,7 +70,12 @@ export default function Scan() {
         await scanner.start()
         if (cancelled) return
         setCamErr('')
-        setCams(await QrScanner.listCameras(true))
+        const list = await QrScanner.listCameras(true)
+        if (cancelled) return
+        setCams(list)
+        let saved = ''
+        try { saved = localStorage.getItem('kedip_cam_scan') || '' } catch { /* abaikan */ }
+        if (saved && list.some((c) => c.id === saved)) { setCamId(saved); await scanner.setCamera(saved) }
       } catch (e) {
         setCamErr(/Permission|NotAllowed|denied/i.test(String(e)) ? 'Izin kamera ditolak. Aktifkan izin kamera untuk KEDIP di pengaturan HP.' : `Kamera tidak dapat dibuka: ${e?.message || e}`)
       }
@@ -80,11 +85,11 @@ export default function Scan() {
     return () => { cancelled = true; document.removeEventListener('visibilitychange', vis); scanner?.stop(); scanner?.destroy(); scannerRef.current = null }
   }, [tab, canCamera, submit])
 
-  const flip = async () => {
-    if (cams.length < 2 || !scannerRef.current) return
-    const n = (camIdx + 1) % cams.length
-    setCamIdx(n)
-    await scannerRef.current.setCamera(cams[n].id)
+  const pilihKamera = async (id) => {
+    if (!id || !scannerRef.current) return
+    setCamId(id)
+    try { localStorage.setItem('kedip_cam_scan', id) } catch { /* abaikan */ }
+    try { await scannerRef.current.setCamera(id); setCamErr('') } catch (e) { setCamErr(`Kamera tidak dapat dibuka: ${e?.message || e}`) }
   }
   const onManual = (e) => {
     e.preventDefault()
@@ -104,12 +109,21 @@ export default function Scan() {
       </div>
 
       {tab === 'camera' && canCamera && (
+        <>
+        {cams.length > 1 && (
+          <label className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700"><SwitchCamera size={18} className="shrink-0" />
+            <select className="input !min-h-[40px] flex-1" value={camId} onChange={(e) => pilihKamera(e.target.value)} aria-label="Pilih kamera" data-testid="pilih-kamera">
+              {!camId && <option value="">Kamera bawaan</option>}
+              {cams.map((c, i) => <option key={c.id} value={c.id}>{c.label || `Kamera ${i + 1}`}</option>)}
+            </select>
+          </label>
+        )}
         <div className="relative overflow-hidden rounded-2xl bg-black">
           <video ref={videoRef} className="aspect-[4/3] w-full object-cover md:aspect-video" playsInline muted />
           {camErr && <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-900/90 p-6 text-center text-white"><CameraOff size={40} /><p className="text-sm">{camErr}</p></div>}
-          {cams.length > 1 && <button onClick={flip} className="absolute right-3 top-3 flex h-12 w-12 items-center justify-center rounded-full bg-black/50 text-white" aria-label="Ganti kamera"><SwitchCamera size={22} /></button>}
           {busy && <div className="absolute left-3 top-3 flex items-center gap-2 rounded-full bg-black/60 px-3 py-1 text-sm text-white"><Spinner /> Menyimpan...</div>}
         </div>
+        </>
       )}
 
       {tab === 'manual' && (
