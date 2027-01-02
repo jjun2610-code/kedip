@@ -155,3 +155,6 @@ Kop surat dapat diedit di Pengaturan > Sekolah (teks, NPSN/NSS/NIS, logo). Bawaa
 - Hari libur yang jatuh di hari sekolah tampil sebagai kolom merah (kosong). Akhir pekan tidak dimuat.
 - Update: Terlambat ditandai centang dan dihitung sebagai Hadir (H).
 - Diuji: npm test 78 lulus; PDF dibuat ulang dan diperiksa visual (1 halaman A4 portrait, libur 1, 13, 14 Jan merah).
+
+## Buku presensi: semua tanggal 1-31 (2 Jan 2027)
+- Kolom memuat seluruh tanggal bulan (urut 1 sampai akhir bulan). Sabtu/Minggu (bukan hari sekolah) dan hari libur berwarna merah dan kosong. Diuji visual: 31 kolom muat 1 halaman A4 portrait.
