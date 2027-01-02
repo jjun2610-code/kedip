@@ -1,7 +1,8 @@
-import { createContext, useContext, useState, useCallback, useEffect } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react'
 import { X, Loader2, CheckCircle2, AlertTriangle, Info } from 'lucide-react'
 import { cx, STATUS } from '../lib/utils'
 import { studentPhotoSrc } from '../lib/supabase'
+import { pushModal } from '../lib/modalStack'
 
 const ToastCtx = createContext(null)
 export const useToast = () => useContext(ToastCtx)
@@ -65,6 +66,8 @@ export function PageTitle({ title, subtitle, actions }) {
 }
 
 export function Modal({ title, onClose, children, wide, footer }) {
+  const closeRef = useRef(onClose); closeRef.current = onClose
+  useEffect(() => pushModal(() => closeRef.current?.()), [])
   useEffect(() => {
     const h = (e) => e.key === 'Escape' && onClose?.()
     window.addEventListener('keydown', h)

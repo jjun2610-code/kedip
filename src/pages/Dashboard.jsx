@@ -5,6 +5,7 @@ import { supabase, errMsg } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { todayStr, fmtDate, fmtTime, STATUS, STATUS_KEYS } from '../lib/utils'
 import { fetchAll } from '../lib/hooks'
+import BackupWarning from '../components/BackupWarning'
 import { PageTitle, Stat, Loading, ErrorBox, Empty, StatusBadge, Modal } from '../components/ui'
 
 function TrendChart({ data }) {
@@ -144,6 +145,7 @@ export default function Dashboard() {
           <button className="btn-secondary" onClick={() => load()}><RefreshCw size={16} /> Muat ulang</button>
         </>} />
       <ErrorBox error={error} onRetry={() => load()} />
+      {role === 'ADMIN' && <BackupWarning />}
       {loading && !d ? <Loading /> : d && (
         <>
           {d.holiday && <div className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Hari libur: {d.holiday}</div>}
