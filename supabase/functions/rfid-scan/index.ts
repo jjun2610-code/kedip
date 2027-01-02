@@ -14,6 +14,8 @@ Deno.serve(async (req) => {
   const { data, error } = await admin.rpc("kedip_scan_device", { p_key: key, p_uid: uid });
   if (error) return json({ ok: false, code: "SERVER", message: "Gagal menyimpan, ulangi" }, 500);
   const status = data?.code === "DEVICE_TIDAK_SAH" ? 401 : 200;
+  // Kunci salah: tahan 1 detik agar banjir percobaan tidak menguras sumber daya (kunci asli 192 bit, tidak bisa ditebak).
+  if (status === 401) await new Promise((r) => setTimeout(r, 1000));
   // hanya kirim data minimal ke perangkat
   return json({ ok: data.ok, code: data.code, message: data.message, name: data.student?.full_name ?? null, status: data.status ?? null }, status);
 });

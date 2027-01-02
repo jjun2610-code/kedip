@@ -1,28 +1,29 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
 import { ToastProvider, Loading } from './components/ui'
 import Layout from './components/Layout'
 import Login from './pages/Login'
-import Dashboard from './pages/Dashboard'
-import Scan from './pages/Scan'
-import Presensi from './pages/Presensi'
-import Siswa from './pages/Siswa'
-import Guru from './pages/Guru'
-import Kelas from './pages/Kelas'
-import Rekap from './pages/Rekap'
-import WhatsApp from './pages/WhatsApp'
-import Pengaturan from './pages/Pengaturan'
-import AplikasiHP from './pages/AplikasiHP'
-import Akun from './pages/Akun'
-import Portal from './pages/Portal'
-import Kartu from './pages/Kartu'
-import Lainnya from './pages/Lainnya'
-import GantiPassword from './pages/GantiPassword'
-import KartuSaya from './pages/KartuSaya'
-import Kalender from './pages/Kalender'
-import FotoCepat from './pages/FotoCepat'
-import DaftarKartu from './pages/DaftarKartu'
-import QrLogin from './pages/QrLogin'
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Scan = lazy(() => import('./pages/Scan'))
+const Presensi = lazy(() => import('./pages/Presensi'))
+const Siswa = lazy(() => import('./pages/Siswa'))
+const Guru = lazy(() => import('./pages/Guru'))
+const Kelas = lazy(() => import('./pages/Kelas'))
+const Rekap = lazy(() => import('./pages/Rekap'))
+const WhatsApp = lazy(() => import('./pages/WhatsApp'))
+const Pengaturan = lazy(() => import('./pages/Pengaturan'))
+const AplikasiHP = lazy(() => import('./pages/AplikasiHP'))
+const Akun = lazy(() => import('./pages/Akun'))
+const Portal = lazy(() => import('./pages/Portal'))
+const Kartu = lazy(() => import('./pages/Kartu'))
+const Lainnya = lazy(() => import('./pages/Lainnya'))
+const GantiPassword = lazy(() => import('./pages/GantiPassword'))
+const KartuSaya = lazy(() => import('./pages/KartuSaya'))
+const Kalender = lazy(() => import('./pages/Kalender'))
+const FotoCepat = lazy(() => import('./pages/FotoCepat'))
+const DaftarKartu = lazy(() => import('./pages/DaftarKartu'))
+const QrLogin = lazy(() => import('./pages/QrLogin'))
 import BackHandler from './components/BackHandler'
 
 function Guard({ roles, perm, children }) {
@@ -51,6 +52,7 @@ export default function App() {
       <ToastProvider>
         <AuthProvider>
           <BackHandler />
+          <Suspense fallback={<div className="p-10"><Loading /></div>}>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/q" element={<QrLogin />} />
@@ -78,6 +80,7 @@ export default function App() {
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

@@ -4,6 +4,7 @@ import { isNative } from '../lib/native'
 import { useAuth } from '../lib/auth'
 import { useToast } from './ui'
 import { decideBack } from '../lib/backNav'
+import { closeTopModal } from '../lib/modalStack'
 
 // Tombol/gestur kembali di aplikasi Android:
 //  - di halaman mana pun selain beranda: kembali ke halaman sebelumnya di dalam aplikasi; jika tidak ada, ke beranda (Dasbor/Portal);
@@ -17,6 +18,7 @@ export default function BackHandler() {
     if (!isNative) return undefined
     let handle = null, gone = false
     import('@capacitor/app').then(({ App }) => App.addListener('backButton', () => {
+      if (closeTopModal()) return // dialog terbuka: tombol kembali menutup dialog dulu
       const { nav: go, pathname: path, role: r, toast: t } = st.current
       const d = decideBack({ path, role: r, histIdx: window.history.state?.idx ?? 0, lastBackAt: last.current, now: Date.now() })
       if (d.act === 'back') go(-1)
