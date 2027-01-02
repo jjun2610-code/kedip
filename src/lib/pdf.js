@@ -120,16 +120,17 @@ export async function pdfBook({ settings: st, className, year, month, students, 
   // Warna mengikuti aplikasi: hadir hijau, terlambat kuning tua, sakit hijau-biru, izin ungu, alfa merah.
   const CLR = { HADIR: [22, 163, 74], TERLAMBAT: [180, 110, 0], SAKIT: [13, 148, 136], IZIN: [124, 58, 237], ALFA: [220, 38, 38] }
   const HOL = [252, 165, 165]
-  // Rekap: hanya H (centang), S, I, A. Terlambat (T) tidak dihitung di rekap.
+  // Terlambat dihitung dan ditandai sebagai hadir (centang).
   const blankCells = () => cols.map((_, i) => ({ content: '', styles: isHol[i] ? { fillColor: HOL } : {} }))
   const body = students.map((s, i) => {
     const cnt = { HADIR: 0, SAKIT: 0, IZIN: 0, ALFA: 0 }
     const cells = cols.map((d, ci) => {
       const v = map.get(`${s.id}|${d}`)
       if (holidays.has(d)) return { content: '', styles: { fillColor: HOL } }
-      if (v && cnt[v] !== undefined) cnt[v]++
+      const k = v === 'TERLAMBAT' ? 'HADIR' : v
+      if (k && cnt[k] !== undefined) cnt[k]++
       if (!v) return ''
-      if (v === 'HADIR') return { content: '', _st: 'HADIR' }
+      if (k === 'HADIR') return { content: '', _st: 'HADIR' }
       return { content: STATUS[v].short, styles: { textColor: CLR[v], fontStyle: 'bold' } }
     })
     return [i + 1, s.full_name, ...cells, cnt.HADIR, cnt.SAKIT, cnt.IZIN, cnt.ALFA, '']
@@ -163,7 +164,7 @@ export async function pdfBook({ settings: st, className, year, month, students, 
     },
   })
   const endY = doc.lastAutoTable.finalY
-  doc.setFontSize(7).setTextColor(...INK).text('Keterangan: (centang) = Hadir, T = Terlambat, S = Sakit, I = Izin, A = Alfa. Kolom merah = hari libur. Rekap H menghitung centang saja; Terlambat (T) tidak dihitung di rekap.', 10, endY + 4)
+  doc.setFontSize(7).setTextColor(...INK).text('Keterangan: (centang) = Hadir (termasuk terlambat), S = Sakit, I = Izin, A = Alfa. Kolom merah = hari libur.', 10, endY + 4)
   signatures(doc, st, teacher, endY + 10)
   await downloadBlob(doc.output('blob'), `absensi-${className.replace(/\W+/g, '')}-${year}-${pad(month)}.pdf`)
 }
