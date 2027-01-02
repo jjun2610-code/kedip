@@ -158,3 +158,7 @@ Kop surat dapat diedit di Pengaturan > Sekolah (teks, NPSN/NSS/NIS, logo). Bawaa
 
 ## Buku presensi: semua tanggal 1-31 (2 Jan 2027)
 - Kolom memuat seluruh tanggal bulan (urut 1 sampai akhir bulan). Sabtu/Minggu (bukan hari sekolah) dan hari libur berwarna merah dan kosong. Diuji visual: 31 kolom muat 1 halaman A4 portrait.
+
+## Akun siswa: riwayat kelas, cetak rekap, akun lulus nonaktif (2 Jan 2027)
+- Migrasi 028: trigger menonaktifkan akun SISWA saat status siswa menjadi LULUS dan mengaktifkannya lagi bila kembali AKTIF. Diuji di transaksi yang dibatalkan: LULUS -> akun nonaktif; kembali AKTIF -> aktif; NONAKTIF -> tidak berubah. Saat migrasi tidak ada siswa berstatus LULUS, jadi tidak ada akun yang berubah. Rollback: supabase/rollback/028_down.sql.
+- Portal siswa: kartu "Riwayat kelas" (dari kedip_class_history, dibatasi RLS ke siswa itu sendiri) dan tombol "Cetak rekap" (PDF bulan terpilih, tanpa kop/logo). PDF diuji visual; layar Portal belum diuji dengan login siswa sungguhan.

@@ -69,3 +69,6 @@ Disarankan: matikan "Allow new users to sign up" di Supabase (Authentication > S
 
 ## Firmware RFID (contoh)
 Lihat `firmware/esp32-rc522/` (salin `config.example.h` menjadi `config.h`, isi WiFi, kunci perangkat, dan sertifikat akar). Tap hanya dianggap tersimpan bila server menjawab `ok`; saat koneksi gagal perangkat menampilkan kegagalan. Belum diuji dengan perangkat.
+
+## Firmware RFID dengan OLED dan lampu R-Y-G (alat lama yang dipindah ke KEDIP)
+`firmware/kedip-presensi-rfid/`: pin sama dengan alat lama (RC522 SS=5 RST=4, OLED 21/22, LED 25/26/33, buzzer 32). Salin `config.example.h` menjadi `config.h`, isi WiFi, kunci perangkat (Pengaturan > Perangkat RFID) dan sertifikat akar. Hasil hanya ditampilkan setelah server menjawab; gangguan jaringan dicoba ulang maks. 3x. Belum dikompilasi/diuji dengan perangkat.
