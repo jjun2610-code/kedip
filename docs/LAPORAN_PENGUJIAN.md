@@ -145,3 +145,7 @@ Status presensi CABUT dihapus dari aplikasi dan database (constraint, kedip_dash
 
 ## Kop surat dan PDF potret A4 (migrasi 027)
 Kop surat dapat diedit di Pengaturan > Sekolah (teks, NPSN/NSS/NIS, logo). Bawaan mengikuti kop SDN Tanjung Baru; logo bawaan dipotong dari gambar yang dikirim pengguna dan dibersihkan dari garis tangkapan layar (`public/kop-logo-default.png`, resolusi terbatas; disarankan mengunggah logo asli). Rekap PDF dan Absensi bulanan kini potret A4 dengan kop; Absensi bulanan mengikuti contoh (pertemuan ke, tanggal, jumlah S/I/A, keterangan, tanda tangan) dengan kolom hanya hari sekolah. Diuji: PDF dibuat di browser dengan 33 siswa dan dirender ke gambar (1 halaman untuk absensi), pengaturan kop diuji dengan data tiruan. Belum dicetak di kertas sungguhan.
+
+## Kop surat tanpa kotak NPSN/NSS/NIS (2 Jan 2027)
+- Kotak NPSN/NSS/NIS dihapus dari kop PDF, dari editor kop (isian + pratinjau), dan dari bawaan. Kunci lama di database diabaikan.
+- Diuji: `npm test` 78 lulus; PDF buku presensi dan rekap dibuat ulang dan diperiksa secara visual (kop tanpa kotak, 1 halaman A4 portrait).
