@@ -5,6 +5,7 @@ import { supabase, SUPABASE_URL, publicUrl, errMsg } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { fmtBytes, fmtDate, fmtDateTime, downloadBlob, normalizeWa, cx, todayStr } from '../lib/utils'
 import { fetchAll } from '../lib/hooks'
+import { expandRange, groupHolidays, MAKS_HARI_LIBUR } from '../lib/holidays'
 import BackupDrive from '../components/BackupDrive'
 import HapusRiwayat from '../components/HapusRiwayat'
 import { PageTitle, Loading, ErrorBox, Empty, Modal, Field, Confirm, Pager, useToast, Spinner } from '../components/ui'
@@ -85,14 +86,48 @@ function Presensi() {
 
 function Libur() {
   const toast = useToast()
-  const [rows, setRows] = useState([]); const [d, setD] = useState(''); const [n, setN] = useState('')
-  const load = useCallback(async () => { const { data } = await supabase.from('kedip_holidays').select('*').order('att_date', { ascending: false }).limit(200); setRows(data || []) }, [])
+  const [rows, setRows] = useState([]); const [d, setD] = useState(''); const [d2, setD2] = useState(''); const [n, setN] = useState(''); const [busy, setBusy] = useState(false)
+  const load = useCallback(async () => { const { data } = await supabase.from('kedip_holidays').select('*').order('att_date', { ascending: false }).limit(500); setRows(data || []) }, [])
   useEffect(() => { load() }, [load])
-  const add = async () => { if (!d || !n.trim()) return toast.error('Isi tanggal dan keterangan'); const { error } = await supabase.from('kedip_holidays').upsert({ att_date: d, name: n.trim() }); if (error) return toast.error(errMsg(error)); setD(''); setN(''); load() }
-  const del = async (x) => { const { error } = await supabase.from('kedip_holidays').delete().eq('att_date', x); if (error) toast.error(errMsg(error)); else load() }
+  const groups = groupHolidays(rows)
+  // Tanggal akhir kosong = libur satu hari. Diisi = libur berentang (mis. libur semester), satu baris per tanggal.
+  const add = async () => {
+    if (!d || !n.trim()) return toast.error('Isi tanggal mulai dan keterangan')
+    const dates = expandRange(d, d2 || d)
+    if (dates.length === 0) return toast.error('Tanggal selesai tidak boleh sebelum tanggal mulai')
+    if (dates.length > MAKS_HARI_LIBUR) return toast.error(`Rentang terlalu panjang (maksimal ${MAKS_HARI_LIBUR} hari)`)
+    setBusy(true)
+    const { error } = await supabase.from('kedip_holidays').upsert(dates.map((x) => ({ att_date: x, name: n.trim() })))
+    setBusy(false)
+    if (error) return toast.error(errMsg(error))
+    toast.ok(dates.length > 1 ? `${dates.length} hari libur ditambahkan` : 'Hari libur ditambahkan')
+    setD(''); setD2(''); setN(''); load()
+  }
+  const del = async (g) => {
+    if (g.days > 1 && !window.confirm(`Hapus "${g.name}" (${g.days} hari, ${fmtDate(g.from, false)} sampai ${fmtDate(g.to, false)})?`)) return
+    const { error } = await supabase.from('kedip_holidays').delete().gte('att_date', g.from).lte('att_date', g.to).eq('name', g.name)
+    if (error) toast.error(errMsg(error)); else load()
+  }
   return (
-    <div className="card"><div className="mb-3 flex flex-wrap gap-2"><input type="date" className="input !w-auto" value={d} onChange={(e) => setD(e.target.value)} /><input className="input !w-auto flex-1" placeholder="Keterangan, mis. Libur Natal" value={n} onChange={(e) => setN(e.target.value)} /><button className="btn-primary" onClick={add}><Plus size={18} /> Tambah</button></div>
-      {rows.length === 0 ? <Empty>Belum ada hari libur.</Empty> : rows.map((r) => <div key={r.att_date} className="flex items-center justify-between border-t border-slate-100 py-2 text-sm"><span><b>{fmtDate(r.att_date)}</b> · {r.name}</span><button className="btn-ghost !px-2 text-red-600" onClick={() => del(r.att_date)} aria-label="Hapus"><Trash2 size={18} /></button></div>)}</div>
+    <div className="card">
+      <div className="mb-1 grid gap-2 sm:grid-cols-2">
+        <label className="text-sm font-medium text-slate-600">Tanggal mulai<input type="date" className="input mt-1" value={d} onChange={(e) => setD(e.target.value)} /></label>
+        <label className="text-sm font-medium text-slate-600">Tanggal selesai <span className="font-normal text-slate-400">(kosongkan bila satu hari)</span><input type="date" className="input mt-1" value={d2} min={d || undefined} onChange={(e) => setD2(e.target.value)} /></label>
+      </div>
+      <div className="mb-1 flex flex-wrap gap-2">
+        <input className="input !w-auto flex-1" placeholder="Keterangan, mis. Libur Semester Ganjil" value={n} onChange={(e) => setN(e.target.value)} />
+        <button className="btn-primary" onClick={add} disabled={busy}>{busy ? <Spinner /> : <Plus size={18} />} Tambah</button>
+      </div>
+      <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
+        {['Libur Semester Ganjil', 'Libur Semester Genap', 'Libur Kenaikan Kelas'].map((x) => <button key={x} type="button" className="rounded-full border border-brand-200 bg-brand-50 px-2.5 py-1 text-brand-800" onClick={() => setN(x)}>{x}</button>)}
+      </div>
+      {groups.length === 0 ? <Empty>Belum ada hari libur.</Empty> : groups.map((g) => (
+        <div key={g.from + g.name} className="flex items-center justify-between border-t border-slate-100 py-2 text-sm">
+          <span><b>{g.days > 1 ? `${fmtDate(g.from, false)} sampai ${fmtDate(g.to, false)}` : fmtDate(g.from)}</b> · {g.name}{g.days > 1 && <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{g.days} hari</span>}</span>
+          <button className="btn-ghost !px-2 text-red-600" onClick={() => del(g)} aria-label="Hapus"><Trash2 size={18} /></button>
+        </div>
+      ))}
+    </div>
   )
 }
 
