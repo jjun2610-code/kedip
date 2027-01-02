@@ -167,3 +167,11 @@ Kop surat dapat diedit di Pengaturan > Sekolah (teks, NPSN/NSS/NIS, logo). Bawaa
 - Scan QR dan kamera Foto Cepat/unggah foto: pilihan kamera (daftar kamera perangkat), pilihan diingat per perangkat. Bila kamera tersimpan hilang, kembali ke kamera bawaan.
 - Foto Cepat: menu dan rute hanya untuk ADMIN (sebelumnya ADMIN dan GURU).
 - Diuji: komponen kamera di browser dengan kamera palsu (daftar tampil, pilihan tersimpan, kamera tak valid tidak membuat galat); build dan 78 tes lulus. Pemilih kamera di halaman Scan (qr-scanner) hanya diuji lewat build, belum dengan kamera sungguhan.
+
+## Perbaikan temuan audit (3 Jan 2027)
+- Migrasi 029 (rollback: supabase/rollback/029_down.sql), cadangan sebelum perubahan: skema kedip_bak_20270103.
+- T1: kedip_restore memakai "where true"; ditambah kedip__restore_insert agar snapshot lama (tanpa kolom baru seperti kop) tetap bisa dipulihkan. Diuji dalam transaksi yang dibatalkan: presensi 27=27, siswa 9, profil 12, 9 akun siswa tertaut, kop terisi bawaan. Uji lewat lapisan API (safeupdate) penuh belum bisa dilakukan dari sini.
+- T15, T17, T19: hak TRUNCATE/TRIGGER/REFERENCES dicabut; 12 indeks kunci asing; 4 kebijakan RLS memakai (select auth.uid()); kebijakan libur dipisah; tabel kosong kedip_login_attempts dihapus (datanya di skema cadangan). Advisor performa tidak lagi melaporkan temuan-temuan itu. Aturan akses Admin/Siswa diuji ulang (supabase/tests/rls_dan_restore.sql).
+- T6, T8, T22, T19: ErrorBoundary, peringatan cadangan Admin, tombol kembali menutup dialog, halaman dimuat per bagian (bundel utama 403 kB menjadi 56 kB). Uji: 80 tes lulus, build OK, uji browser ErrorBoundary dan halaman lazy.
+- T18: vite 7 (kerentanan vite/esbuild hilang). Sisa: @capacitor/cli (alat build).
+- T5, T13: firmware masuk Git, sinkron jam NTP pada mode verifikasi sertifikat, skrip scripts/ambil-root-ca.sh; rfid-scan v9 menunda 1 detik pada kunci salah.
