@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Users, UserCheck, Clock, HeartPulse, FileText, HelpCircle, GraduationCap, RefreshCw, School, Activity, UserX } from 'lucide-react'
 import { supabase, errMsg } from '../lib/supabase'
@@ -100,15 +100,39 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true)
   const [recent, setRecent] = useState([])
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  const [live, setLive] = useState(false)
+  const [fresh, setFresh] = useState(() => new Set())
+  const seen = useRef(null)
+
+  // silent = pembaruan otomatis di latar belakang (tanpa layar "memuat").
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
     const { data, error } = await supabase.rpc('kedip_dashboard', { p_date: date })
-    if (error) setError(errMsg(error)); else { setD(data); setError(null) }
+    if (error) { if (!silent) setError(errMsg(error)) } else { setD(data); setError(null) }
     const rr = await supabase.from('kedip_attendance').select('id, status, check_in, method, kedip_students(full_name)').eq('att_date', date).order('created_at', { ascending: false }).limit(6)
-    setRecent(rr.data || [])
-    setLoading(false)
+    const rows = rr.data || []
+    if (seen.current) {
+      const baru = rows.filter((r) => !seen.current.has(r.id)).map((r) => r.id)
+      if (baru.length) { setFresh(new Set(baru)); setTimeout(() => setFresh(new Set()), 4000) }
+    }
+    seen.current = new Set(rows.map((r) => r.id))
+    setRecent(rows)
+    if (!silent) setLoading(false)
   }, [date])
-  useEffect(() => { load() }, [load])
+  useEffect(() => { seen.current = null; load() }, [load])
+
+  // Otomatis: Realtime (presensi baru dari ESP32/QR/manual) + cadangan polling 30 dtk + saat tab kembali aktif.
+  useEffect(() => {
+    let timer = null
+    const refresh = () => { clearTimeout(timer); timer = setTimeout(() => load(true), 400) }
+    const ch = supabase.channel(`dash-att-${date}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'kedip_attendance', filter: `att_date=eq.${date}` }, refresh)
+      .subscribe((status) => setLive(status === 'SUBSCRIBED'))
+    const poll = setInterval(() => { if (!document.hidden) load(true) }, 30000)
+    const vis = () => { if (!document.hidden) load(true) }
+    document.addEventListener('visibilitychange', vis)
+    return () => { clearTimeout(timer); clearInterval(poll); document.removeEventListener('visibilitychange', vis); supabase.removeChannel(ch); setLive(false) }
+  }, [date, load])
 
   const c = d?.counts || {}
   const unrecorded = d ? Math.max(0, d.students - d.recorded) : null
@@ -117,9 +141,9 @@ export default function Dashboard() {
       <PageTitle title="Dashboard" subtitle={`${fmtDate(date)} · ${role === 'GURU' ? 'Kelas Anda' : 'Seluruh sekolah'}`}
         actions={<>
           <input type="date" className="input !w-auto" value={date} max={todayStr(tz)} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Tanggal" />
-          <button className="btn-secondary" onClick={load}><RefreshCw size={16} /> Muat ulang</button>
+          <button className="btn-secondary" onClick={() => load()}><RefreshCw size={16} /> Muat ulang</button>
         </>} />
-      <ErrorBox error={error} onRetry={load} />
+      <ErrorBox error={error} onRetry={() => load()} />
       {loading && !d ? <Loading /> : d && (
         <>
           {d.holiday && <div className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Hari libur: {d.holiday}</div>}
@@ -146,8 +170,8 @@ export default function Dashboard() {
           {detail && <DetailModal spec={detail} date={date} onClose={() => setDetail(null)} onOpenPresensi={() => nav('/presensi')} />}
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <div className="card"><h2 className="mb-2 font-bold text-brand-900">Komposisi presensi</h2><Donut counts={c} total={d.students} /></div>
-            <div className="card"><h2 className="mb-2 flex items-center gap-2 font-bold text-brand-900"><Activity size={18} /> Aktivitas terbaru</h2>
-              {recent.length === 0 ? <p className="text-sm text-slate-500">Belum ada aktivitas pada tanggal ini.</p> : <ul className="divide-y divide-brand-50">{recent.map((r) => <li key={r.id} className="flex items-center justify-between gap-2 py-1.5 text-sm"><span className="min-w-0 truncate"><b>{r.kedip_students?.full_name}</b> <span className="text-xs text-slate-500">{r.check_in ? fmtTime(r.check_in, tz) : ''} {r.method}</span></span><StatusBadge status={r.status} /></li>)}</ul>}
+            <div className="card"><h2 className="mb-2 flex items-center gap-2 font-bold text-brand-900"><Activity size={18} /> Aktivitas terbaru<span data-testid="live" className={`ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${live ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}><i className={`h-2 w-2 rounded-full ${live ? 'animate-pulse bg-emerald-500' : 'bg-slate-400'}`} />{live ? 'Langsung' : 'Tiap 30 dtk'}</span></h2>
+              {recent.length === 0 ? <p className="text-sm text-slate-500">Belum ada aktivitas pada tanggal ini.</p> : <ul className="divide-y divide-brand-50">{recent.map((r) => <li key={r.id} className={`flex items-center justify-between gap-2 py-1.5 text-sm transition-colors duration-700 ${fresh.has(r.id) ? '-mx-2 rounded-lg bg-emerald-50 px-2' : ''}`}><span className="min-w-0 truncate"><b>{r.kedip_students?.full_name}</b> <span className="text-xs text-slate-500">{r.check_in ? fmtTime(r.check_in, tz) : ''} {r.method}</span></span><StatusBadge status={r.status} /></li>)}</ul>}
             </div>
           </div>
           <div className="card mt-4"><h2 className="mb-2 font-bold text-brand-900">Tren kehadiran (30 hari)</h2><TrendChart data={d.trend} /></div>
