@@ -153,5 +153,5 @@ Kop surat dapat diedit di Pengaturan > Sekolah (teks, NPSN/NSS/NIS, logo). Bawaa
 ## Buku presensi: format centang + hari libur merah (2 Jan 2027)
 - Kolom: NO, NAMA SISWA, tanggal (judul bulan di atas), Jumlah Absensi H/S/I/A, Ket. Hadir = centang hijau, T/S/I/A berwarna sesuai aplikasi.
 - Hari libur yang jatuh di hari sekolah tampil sebagai kolom merah (kosong). Akhir pekan tidak dimuat.
-- Rekap H hanya menghitung centang; Terlambat (T) tidak dihitung di rekap.
+- Update: Terlambat ditandai centang dan dihitung sebagai Hadir (H).
 - Diuji: npm test 78 lulus; PDF dibuat ulang dan diperiksa visual (1 halaman A4 portrait, libur 1, 13, 14 Jan merah).
