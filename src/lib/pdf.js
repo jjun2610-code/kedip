@@ -168,6 +168,34 @@ export async function pdfBook({ settings: st, className, year, month, students, 
   await downloadBlob(doc.output('blob'), `absensi-${className.replace(/\W+/g, '')}-${year}-${pad(month)}.pdf`)
 }
 
+// Rekap presensi pribadi siswa: sengaja tanpa kop dan logo sekolah.
+export async function pdfStudentRecap({ student, className, month, rows, tz }) {
+  const { jsPDF, autoTable } = await lib()
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+  const [y, m] = month.split('-').map(Number)
+  doc.setFont('helvetica', 'bold').setFontSize(14).text('REKAP PRESENSI SISWA', 105, 18, { align: 'center' })
+  doc.setFont('helvetica', 'normal').setFontSize(10)
+  const info = (l, v, yy) => { doc.text(l, 14, yy); doc.text(`: ${v}`, 40, yy) }
+  info('Nama', student.full_name, 28); info('NISN', student.nisn || '-', 34); info('Kelas', className || '-', 40); info('Periode', `${monthName(m)} ${y}`, 46)
+  const cnt = { HADIR: 0, TERLAMBAT: 0, SAKIT: 0, IZIN: 0, ALFA: 0 }
+  rows.forEach((r) => { if (cnt[r.status] !== undefined) cnt[r.status]++ })
+  const sorted = [...rows].sort((a, b) => a.att_date.localeCompare(b.att_date))
+  autoTable(doc, {
+    startY: 52, theme: 'grid', margin: { left: 14, right: 14 },
+    head: [['No', 'Tanggal', 'Jam', 'Status', 'Keterangan']],
+    body: sorted.length ? sorted.map((r, i) => [i + 1, fmtDate(r.att_date), r.check_in ? new Intl.DateTimeFormat('id-ID', { timeZone: tz || 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(r.check_in)) : '-', STATUS[r.status]?.label || r.status, r.note || '']) : [[{ content: 'Belum ada catatan presensi pada bulan ini.', colSpan: 5 }]],
+    styles: { fontSize: 9, cellPadding: 1.8, lineColor: [150, 150, 150], lineWidth: 0.15, textColor: [20, 20, 20] },
+    headStyles: { fillColor: [235, 235, 235], textColor: [20, 20, 20], fontStyle: 'bold' },
+    columnStyles: { 0: { cellWidth: 10, halign: 'center' }, 2: { cellWidth: 16, halign: 'center' }, 3: { cellWidth: 26 } },
+  })
+  let yy = doc.lastAutoTable.finalY + 8
+  if (yy > 270) { doc.addPage(); yy = 20 }
+  doc.setFont('helvetica', 'bold').text('Ringkasan', 14, yy)
+  doc.setFont('helvetica', 'normal')
+  doc.text(Object.keys(cnt).map((k) => `${STATUS[k].label}: ${cnt[k]}`).join('   '), 14, yy + 6)
+  await downloadBlob(doc.output('blob'), `rekap-presensi-${String(student.nisn || student.full_name).replace(/\W+/g, '')}-${y}-${String(m).padStart(2, '0')}.pdf`)
+}
+
 export async function pdfCredentials(rows, st) {
   const { jsPDF, autoTable } = await lib()
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
