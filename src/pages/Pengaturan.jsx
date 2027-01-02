@@ -92,9 +92,13 @@ function Libur() {
   const groups = groupHolidays(rows)
   // Tanggal akhir kosong = libur satu hari. Diisi = libur berentang (mis. libur semester), satu baris per tanggal.
   const add = async () => {
-    if (!d || !n.trim()) return toast.error('Isi tanggal mulai dan keterangan')
-    const dates = expandRange(d, d2 || d)
-    if (dates.length === 0) return toast.error('Tanggal selesai tidak boleh sebelum tanggal mulai')
+    // Cukup satu tanggal terisi (kolom mana pun) = libur satu hari. Dua tanggal = rentang; bila terbalik, ditukar otomatis.
+    let a = d || d2, z = d2 || d
+    if (!a) return toast.error('Pilih tanggal libur terlebih dahulu')
+    if (!n.trim()) return toast.error('Isi keterangan libur, mis. Libur Natal')
+    if (z < a) [a, z] = [z, a]
+    const dates = expandRange(a, z)
+    if (dates.length === 0) return toast.error('Tanggal tidak valid')
     if (dates.length > MAKS_HARI_LIBUR) return toast.error(`Rentang terlalu panjang (maksimal ${MAKS_HARI_LIBUR} hari)`)
     setBusy(true)
     const { error } = await supabase.from('kedip_holidays').upsert(dates.map((x) => ({ att_date: x, name: n.trim() })))
@@ -111,8 +115,8 @@ function Libur() {
   return (
     <div className="card">
       <div className="mb-1 grid gap-2 sm:grid-cols-2">
-        <label className="text-sm font-medium text-slate-600">Tanggal mulai<input type="date" className="input mt-1" value={d} onChange={(e) => setD(e.target.value)} /></label>
-        <label className="text-sm font-medium text-slate-600">Tanggal selesai <span className="font-normal text-slate-400">(kosongkan bila satu hari)</span><input type="date" className="input mt-1" value={d2} min={d || undefined} onChange={(e) => setD2(e.target.value)} /></label>
+        <label className="text-sm font-medium text-slate-600">Tanggal libur<input type="date" className="input mt-1" value={d} onChange={(e) => setD(e.target.value)} /></label>
+        <label className="text-sm font-medium text-slate-600">Sampai tanggal <span className="font-normal text-slate-400">(hanya untuk libur beberapa hari, mis. libur semester)</span><input type="date" className="input mt-1" value={d2} onChange={(e) => setD2(e.target.value)} /></label>
       </div>
       <div className="mb-1 flex flex-wrap gap-2">
         <input className="input !w-auto flex-1" placeholder="Keterangan, mis. Libur Semester Ganjil" value={n} onChange={(e) => setN(e.target.value)} />
