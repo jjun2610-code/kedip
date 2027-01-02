@@ -9,7 +9,6 @@ export const KOP_DEFAULT = {
   l5: 'BLANAKAN',
   address: 'Alamat : Dsn. Tanjung Baru Ds/Kec. Blanakan Kab. Subang 41259',
   email: 'Email : sdnegeritanjungbaru1985@gmail.com',
-  npsn: '20233479', nss: '101021909071', nis: '108740',
   show_logo: true,
 }
 
@@ -17,7 +16,8 @@ export const KOP_DEFAULT_LOGO = '/kop-logo-default.png'
 
 export function getKop(settings) {
   const k = settings?.kop && typeof settings.kop === 'object' ? settings.kop : {}
-  return { ...KOP_DEFAULT, ...k }
+  // Hanya kunci yang dikenal (kunci lama seperti npsn/nss/nis diabaikan).
+  return Object.fromEntries(Object.keys(KOP_DEFAULT).map((key) => [key, k[key] ?? KOP_DEFAULT[key]]))
 }
 
 export function kopLogoUrl(settings) {
@@ -31,8 +31,4 @@ export function kopLines(k) {
     [k.l3, true, 13.5], [k.l4, true, 13.5], [k.l5, true, 13.5],
     [k.address, false, 9], [k.email, false, 9],
   ].filter(([t]) => String(t || '').trim())
-}
-
-export function kopIds(k) {
-  return [['NPSN', k.npsn], ['NSS', k.nss], ['NIS', k.nis]].filter(([, v]) => String(v || '').trim()).map(([a, v]) => `${a} : ${v}`)
 }

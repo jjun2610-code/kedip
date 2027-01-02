@@ -1,5 +1,5 @@
 import { fmtDate, monthName, STATUS, downloadBlob } from './utils'
-import { getKop, kopLines, kopIds, kopLogoUrl } from './kop'
+import { getKop, kopLines, kopLogoUrl } from './kop'
 
 // Muat gambar (URL apa pun) lalu ubah ke PNG lewat canvas: aman untuk JPG/WebP dan ukuran aslinya ikut terbaca.
 async function loadLogo(url) {
@@ -23,13 +23,12 @@ async function lib() {
 const BEIGE = [252, 228, 214]
 const INK = [20, 20, 20]
 
-// Kop surat: logo di kiri, teks di tengah, kotak NPSN/NSS/NIS, garis tebal dan tipis. Mengembalikan posisi y berikutnya.
+// Kop surat: logo di kiri, teks di tengah, garis tebal dan tipis. Mengembalikan posisi y berikutnya.
 export function drawKop(doc, st, logo) {
   const k = getKop(st)
   const W = doc.internal.pageSize.getWidth()
   const L = 12, R = W - 12
   const lines = kopLines(k)
-  const ids = kopIds(k)
   let y = 9
   const top = y
   doc.setTextColor(...INK)
@@ -42,15 +41,6 @@ export function drawKop(doc, st, logo) {
   if (logo && k.show_logo !== false) {
     const h = Math.min(30, Math.max(20, y - top - 2)), w = h * (logo.w / logo.h)
     try { doc.addImage(logo.url, 'PNG', L + 1, top + Math.max(0, (y - top - h) / 2), w, h) } catch { /* logo tidak dapat digambar */ }
-  }
-  if (ids.length) {
-    y += 1.2
-    const x0 = W / 2 - 50, cw = (R - x0) / ids.length, hgt = 5.2
-    doc.setFontSize(9).setFont('helvetica', 'normal')
-    doc.setLineWidth(0.15).setLineDashPattern([0.5, 0.5], 0).setDrawColor(90, 90, 90)
-    ids.forEach((t, i) => { doc.rect(x0 + i * cw, y, cw, hgt); doc.text(t, x0 + i * cw + cw / 2, y + 3.7, { align: 'center' }) })
-    doc.setLineDashPattern([], 0).setDrawColor(0, 0, 0)
-    y += hgt
   }
   y += 1.6
   doc.setLineWidth(1).line(L, y, R, y)

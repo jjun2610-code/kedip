@@ -3,13 +3,12 @@ import { Save, Upload, RotateCcw, Trash2 } from 'lucide-react'
 import { supabase, errMsg } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Field, Spinner, useToast } from './ui'
-import { getKop, KOP_DEFAULT, kopLogoUrl, kopLines, kopIds } from '../lib/kop'
+import { getKop, KOP_DEFAULT, kopLogoUrl, kopLines } from '../lib/kop'
 
 const FIELDS = [
   ['l1', 'Baris 1 (instansi)'], ['l2', 'Baris 2 (dinas)'],
   ['l3', 'Baris 3 (tebal)'], ['l4', 'Baris 4 (nama sekolah, tebal)'], ['l5', 'Baris 5 (kecamatan/lokasi, tebal)'],
   ['address', 'Alamat'], ['email', 'Email'],
-  ['npsn', 'NPSN'], ['nss', 'NSS'], ['nis', 'NIS'],
 ]
 
 export default function KopSettings() {
@@ -56,7 +55,7 @@ export default function KopSettings() {
     } catch (e) { toast.error(errMsg(e)) } finally { setBusy(false) }
   }
 
-  const lines = kopLines(f), ids = kopIds(f)
+  const lines = kopLines(f)
   return (
     <div className="card">
       <h2 className="mb-1 font-bold">Kop surat laporan</h2>
@@ -66,7 +65,6 @@ export default function KopSettings() {
         <div className={`relative mx-auto max-w-[560px] text-center leading-tight text-black ${f.show_logo !== false ? 'pl-[4.25rem]' : ''}`}>
           {f.show_logo !== false && <img src={logo} alt="" className="absolute left-0 top-1 h-14 w-auto object-contain" />}
           {lines.map(([t, bold, size], i) => <div key={i} style={{ fontSize: `${Math.max(8, Math.round(size * 0.85))}px`, fontWeight: bold ? 700 : 400 }}>{t}</div>)}
-          {ids.length > 0 && <div className="mt-1 flex justify-end"><div className="flex w-full border border-dashed border-slate-500 text-[9px]">{ids.map((t) => <div key={t} className="flex-1 whitespace-nowrap border-r border-dashed border-slate-500 py-0.5 last:border-r-0">{t}</div>)}</div></div>}
           <div className="mt-1 border-t-[3px] border-black" /><div className="mt-[2px] border-t border-black" />
         </div>
       </div>
