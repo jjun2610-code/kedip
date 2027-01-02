@@ -8,6 +8,7 @@ import { fetchAll } from '../lib/hooks'
 import { expandRange, groupHolidays, MAKS_HARI_LIBUR } from '../lib/holidays'
 import BackupDrive from '../components/BackupDrive'
 import HapusRiwayat from '../components/HapusRiwayat'
+import KopSettings from '../components/KopSettings'
 import { PageTitle, Loading, ErrorBox, Empty, Modal, Field, Confirm, Pager, useToast, Spinner } from '../components/ui'
 
 const TABS = [['sekolah', 'Sekolah', School], ['presensi', 'Presensi', Clock], ['libur', 'Hari Libur', CalendarOff], ['wa', 'WhatsApp', MessageCircle], ['rfid', 'Perangkat RFID', Cpu], ['kuota', 'Kuota & Backup', HardDrive], ['log', 'Log Aktivitas', ScrollText]]
@@ -64,6 +65,7 @@ function Sekolah() {
           <Field label="Semester"><select className="input" value={f.semester} onChange={(e) => set('semester', Number(e.target.value))}><option value={1}>1 (Ganjil)</option><option value={2}>2 (Genap)</option></select></Field>
         </>}
       </SettingsForm>
+      <KopSettings />
       <KartuSettings />
     </div>
   )

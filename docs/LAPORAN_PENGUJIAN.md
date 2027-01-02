@@ -142,3 +142,6 @@ Penyebab: WebView Android tidak mengunduh tautan blob dan tidak punya navigator.
 
 ## Status Cabut dihapus (migrasi 025)
 Status presensi CABUT dihapus dari aplikasi dan database (constraint, kedip_dashboard, kedip_recap, kedip_set_attendance). Sebelum migrasi: 0 baris berstatus CABUT. Diuji dalam transaksi yang dibatalkan: CABUT ditolak, ALFA diterima, rekap dan dashboard berjalan tanpa kolom cabut. Status tersisa: Hadir, Terlambat, Sakit, Izin, Alfa.
+
+## Kop surat dan PDF potret A4 (migrasi 027)
+Kop surat dapat diedit di Pengaturan > Sekolah (teks, NPSN/NSS/NIS, logo). Bawaan mengikuti kop SDN Tanjung Baru; logo bawaan dipotong dari gambar yang dikirim pengguna dan dibersihkan dari garis tangkapan layar (`public/kop-logo-default.png`, resolusi terbatas; disarankan mengunggah logo asli). Rekap PDF dan Absensi bulanan kini potret A4 dengan kop; Absensi bulanan mengikuti contoh (pertemuan ke, tanggal, jumlah S/I/A, keterangan, tanda tangan) dengan kolom hanya hari sekolah. Diuji: PDF dibuat di browser dengan 33 siswa dan dirender ke gambar (1 halaman untuk absensi), pengaturan kop diuji dengan data tiruan. Belum dicetak di kertas sungguhan.

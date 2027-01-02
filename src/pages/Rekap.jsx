@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import { FileDown, FileSpreadsheet, BookOpen } from 'lucide-react'
-import { supabase, publicUrl, errMsg } from '../lib/supabase'
+import { supabase, errMsg } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useClasses, useTeachers, fetchAll } from '../lib/hooks'
 import { todayStr, addDays, fmtDate, monthName, STATUS, cx } from '../lib/utils'
@@ -64,7 +64,7 @@ export default function Rekap() {
   }
   const exportPdf = async () => {
     setBusy('pdf')
-    try { await pdfRecap({ settings: st, logoUrl: publicUrl(st.logo_path), title: 'REKAP PRESENSI SISWA', periodLabel: label, className: cls?.name, rows, schoolDays: days, teacher }) }
+    try { await pdfRecap({ settings: st, title: 'REKAP PRESENSI SISWA', periodLabel: label, className: cls?.name, rows, schoolDays: days, teacher }) }
     catch (e) { toast.error('Gagal membuat PDF: ' + errMsg(e)) } finally { setBusy('') }
   }
   const exportBook = async () => {
@@ -79,7 +79,7 @@ export default function Rekap() {
         supabase.from('kedip_holidays').select('att_date').gte('att_date', first).lte('att_date', last),
       ])
       if (e1) throw e1
-      await pdfBook({ settings: st, logoUrl: publicUrl(st.logo_path), className: cls.name, year: y, month: m, students: studs, records: recs, holidays: new Set((hol || []).map((h) => h.att_date)), teacher })
+      await pdfBook({ settings: st, className: cls.name, year: y, month: m, students: studs, records: recs, holidays: new Set((hol || []).map((h) => h.att_date)), teacher })
     } catch (e) { toast.error('Gagal membuat buku presensi: ' + errMsg(e)) } finally { setBusy('') }
   }
   const openDetail = async (r) => {
