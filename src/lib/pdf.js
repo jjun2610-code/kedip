@@ -101,11 +101,10 @@ export async function pdfBook({ settings: st, className, year, month, students, 
   const pad = (n) => String(n).padStart(2, '0')
   const all = Array.from({ length: nDays }, (_, i) => `${year}-${pad(month)}-${pad(i + 1)}`)
   const isWeekend = (d) => !st.school_days.includes(((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1)
-  // Kolom = hari sekolah + hari libur yang jatuh pada hari sekolah (ditandai merah). Akhir pekan tidak dimuat.
-  const dates = all.filter((d) => !isWeekend(d))
-  const cols = dates.length ? dates : all
+  // Kolom = semua tanggal dalam bulan (1 sampai akhir bulan). Akhir pekan/bukan hari sekolah dan hari libur ditandai merah.
+  const cols = all
   const n = cols.length
-  const isHol = cols.map((d) => holidays.has(d))
+  const isHol = cols.map((d) => holidays.has(d) || isWeekend(d))
   const map = new Map(records.map((r) => [`${r.student_id}|${r.att_date}`, r.status]))
 
   let y = drawKop(doc, st, logo)
@@ -126,7 +125,7 @@ export async function pdfBook({ settings: st, className, year, month, students, 
     const cnt = { HADIR: 0, SAKIT: 0, IZIN: 0, ALFA: 0 }
     const cells = cols.map((d, ci) => {
       const v = map.get(`${s.id}|${d}`)
-      if (holidays.has(d)) return { content: '', styles: { fillColor: HOL } }
+      if (isHol[ci]) return { content: '', styles: { fillColor: HOL } }
       const k = v === 'TERLAMBAT' ? 'HADIR' : v
       if (k && cnt[k] !== undefined) cnt[k]++
       if (!v) return ''
@@ -137,21 +136,21 @@ export async function pdfBook({ settings: st, className, year, month, students, 
   })
   body.push(['', '', ...blankCells(), '', '', '', '', ''], ['', '', ...blankCells(), '', '', '', '', ''])
 
-  const dayW = Math.min(6.2, 96 / n)
-  const nameW = 190 - 7 - 20 - 14 - dayW * n
+  const dayW = Math.min(6.2, 99 / n)
+  const nameW = 190 - 7 - 20 - 13 - dayW * n
   const colStyles = { 0: { cellWidth: 7 }, 1: { halign: 'left', cellWidth: Math.max(nameW, 30), overflow: 'ellipsize' } }
   for (let i = 0; i < n; i++) colStyles[2 + i] = { cellWidth: dayW }
   for (let k = 0; k < 4; k++) colStyles[2 + n + k] = { cellWidth: 5 }
-  colStyles[6 + n] = { cellWidth: 14 }
+  colStyles[6 + n] = { cellWidth: 13 }
 
   autoTable(doc, {
     startY: y, theme: 'grid', margin: { left: 10, right: 10 },
     head: [
       [{ content: 'NO', rowSpan: 2 }, { content: 'NAMA SISWA', rowSpan: 2 }, { content: `${monthName(month)} ${year}`, colSpan: n }, { content: 'Jumlah Absensi', colSpan: 4 }, { content: 'Ket', rowSpan: 2 }],
-      [...cols.map((d, i) => ({ content: String(Number(d.slice(8))), styles: isHol[i] ? { fillColor: [220, 38, 38], textColor: [255, 255, 255] } : {} })), 'H', 'S', 'I', 'A'],
+      [...cols.map((d, i) => ({ content: String(Number(d.slice(8))), styles: isHol[i] ? { fillColor: [220, 38, 38], textColor: [255, 255, 255], fontSize: 5.2 } : { fontSize: 5.2 } })), 'H', 'S', 'I', 'A'],
     ],
     body,
-    styles: { fontSize: 6.6, cellPadding: { top: 0.7, bottom: 0.7, left: 0.6, right: 0.6 }, halign: 'center', valign: 'middle', lineColor: [70, 70, 70], lineWidth: 0.15, textColor: INK, minCellHeight: 4.2 },
+    styles: { fontSize: 6.3, cellPadding: { top: 0.7, bottom: 0.7, left: 0.15, right: 0.15 }, halign: 'center', valign: 'middle', lineColor: [70, 70, 70], lineWidth: 0.15, textColor: INK, minCellHeight: 4.2 },
     headStyles: { fillColor: BEIGE, textColor: INK, fontStyle: 'bold', fontSize: 6.8 },
     columnStyles: colStyles,
     didDrawCell: (d) => {
@@ -164,7 +163,7 @@ export async function pdfBook({ settings: st, className, year, month, students, 
     },
   })
   const endY = doc.lastAutoTable.finalY
-  doc.setFontSize(7).setTextColor(...INK).text('Keterangan: (centang) = Hadir (termasuk terlambat), S = Sakit, I = Izin, A = Alfa. Kolom merah = hari libur.', 10, endY + 4)
+  doc.setFontSize(7).setTextColor(...INK).text('Keterangan: (centang) = Hadir (termasuk terlambat), S = Sakit, I = Izin, A = Alfa. Kolom merah = hari libur / bukan hari sekolah (Sabtu, Minggu).', 10, endY + 4)
   signatures(doc, st, teacher, endY + 10)
   await downloadBlob(doc.output('blob'), `absensi-${className.replace(/\W+/g, '')}-${year}-${pad(month)}.pdf`)
 }
